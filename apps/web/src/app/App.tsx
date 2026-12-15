@@ -93,6 +93,21 @@ function WorkspaceLayout() {
   const hasScenarios = (scenariosQuery.data?.length ?? 0) > 0
   const readiness = { hasPopulations, hasScenarios }
 
+  // Dynamic document title per route (without em-dash)
+  useEffect(() => {
+    const path = location.pathname
+    let title = 'Kinet: Laboratorio de simulación de mercado de calzado'
+    if (path.startsWith('/poblaciones')) title = 'Poblaciones | Kinet'
+    else if (path.startsWith('/productos')) title = 'Catálogo de productos | Kinet'
+    else if (path.startsWith('/mercado')) title = 'Simulador de mercado | Kinet'
+    else if (path.startsWith('/experimentos')) title = 'Experimentos A/B | Kinet'
+    else if (path.startsWith('/datos')) title = 'Explorador de datos | Kinet'
+    else if (path.startsWith('/modelos/evaluacion')) title = 'Evaluación de modelos | Kinet'
+    else if (path.startsWith('/modelos/prediccion')) title = 'Predicción individual | Kinet'
+    else if (path.startsWith('/modelos')) title = 'Entrenamiento de modelos | Kinet'
+    document.title = title
+  }, [location.pathname])
+
   // Global keyboard shortcuts: Alt+0 (Inicio), Alt+1..6 (módulos desbloqueados)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
