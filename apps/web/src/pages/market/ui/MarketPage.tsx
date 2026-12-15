@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Activity, Lock, PanelLeftClose, PanelLeftOpen, Pause, Play, RotateCcw, SkipForward, Trash2, Users } from 'lucide-react'
 import { kinetApi, type SimulationState } from '@/shared/api'
 import { STATE_LABELS, formatPercent, formatSoles } from '@/shared/lib'
-import { EmptyState, LabLoader, ProvenanceTag } from '@/shared/ui'
+import { EmptyState, LabLoader, ProvenanceTag, notify } from '@/shared/ui'
 import { useWorkspaceStore } from '@/entities/workspace'
 import { MarketStageCanvas } from './MarketStageCanvas'
 
@@ -114,6 +114,10 @@ export function MarketPage() {
       setActiveScenarioId(created.id)
       setMarketScenarioStep(created.id, 0)
       setIsPlaying(true)
+      notify({
+        message: 'Simulación ejecutada',
+        detail: `${created.nombre} · ${created.metricas.compradores} compras`,
+      })
       navigate(`/mercado/${created.id}`)
     },
   })
@@ -130,8 +134,42 @@ export function MarketPage() {
         setIsPlaying(false)
         navigate('/mercado')
       }
+      notify({ message: 'Escenario eliminado', tone: 'info' })
     },
   })
+
+  // Keyboard shortcuts for timeline: Space (play/pause), ArrowLeft / ArrowRight (step)
+  useEffect(() => {
+    if (!effectiveScenarioId) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return
+      }
+      if (e.code === 'Space') {
+        e.preventDefault()
+        const cur = useWorkspaceStore.getState().preferences.marketStepByScenario[effectiveScenarioId] ?? 4
+        if (cur >= 4) {
+          setMarketScenarioStep(effectiveScenarioId, 0)
+          setIsPlaying(true)
+        } else {
+          setIsPlaying((p) => !p)
+        }
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        setIsPlaying(false)
+        const cur = useWorkspaceStore.getState().preferences.marketStepByScenario[effectiveScenarioId] ?? 4
+        setMarketScenarioStep(effectiveScenarioId, Math.min(4, cur + 1))
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        setIsPlaying(false)
+        const cur = useWorkspaceStore.getState().preferences.marketStepByScenario[effectiveScenarioId] ?? 4
+        setMarketScenarioStep(effectiveScenarioId, Math.max(0, cur - 1))
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [effectiveScenarioId, setMarketScenarioStep])
 
   useEffect(() => {
     if (!isPlaying || !effectiveScenarioId) return

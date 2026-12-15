@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { kinetApi } from '@/shared/api'
 import { formatPercent, formatSoles } from '@/shared/lib'
-import { EmptyState, LabLoader } from '@/shared/ui'
+import { EmptyState, LabLoader, notify } from '@/shared/ui'
 import { getModuleAccess, useWorkspaceStore } from '@/entities/workspace'
 import {
   alignScenarioOutcomes,
@@ -128,6 +128,7 @@ export function ExperimentsPage() {
         return params
       })
       setConfigOpen(false)
+      notify({ message: 'Variante creada', detail: created.nombre })
     },
   })
 

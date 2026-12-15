@@ -1,10 +1,10 @@
-import { Suspense, lazy } from 'react'
-import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { Suspense, lazy, useEffect } from 'react'
+import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { Activity, BrainCircuit, Database, FlaskConical, Footprints, Lock, Users } from 'lucide-react'
 import { kinetApi } from '@/shared/api'
-import { LabLoader } from '@/shared/ui'
+import { LabLoader, ToastViewport } from '@/shared/ui'
 import { getModuleAccess, useWorkspaceStore, type LabModuleKey } from '@/entities/workspace'
 import { AppProviders } from './providers/AppProviders'
 
@@ -73,6 +73,7 @@ function KinetBrandMark() {
 
 function WorkspaceLayout() {
   const location = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const isFetching = useIsFetching()
   const { activePopulationId } = useWorkspaceStore()
@@ -84,10 +85,39 @@ function WorkspaceLayout() {
   })
   const populationsQuery = useQuery({ queryKey: ['populations'], queryFn: kinetApi.listPopulations })
   const scenariosQuery = useQuery({ queryKey: ['scenarios'], queryFn: () => kinetApi.listScenarios() })
-  const readiness = {
-    hasPopulations: (populationsQuery.data?.length ?? 0) > 0,
-    hasScenarios: (scenariosQuery.data?.length ?? 0) > 0,
-  }
+  const activePopulationSummary =
+    (populationsQuery.data ?? []).find((p) => p.id === activePopulationId) ??
+    populationsQuery.data?.[0] ??
+    null
+  const hasPopulations = (populationsQuery.data?.length ?? 0) > 0
+  const hasScenarios = (scenariosQuery.data?.length ?? 0) > 0
+  const readiness = { hasPopulations, hasScenarios }
+
+  // Global keyboard shortcuts: Alt+0 (Inicio), Alt+1..6 (módulos desbloqueados)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return
+      }
+      if (e.key === '0') {
+        e.preventDefault()
+        navigate('/')
+        return
+      }
+      const num = Number(e.key)
+      if (num >= 1 && num <= NAV_ITEMS.length) {
+        const item = NAV_ITEMS[num - 1]
+        if (getModuleAccess(item.key, { hasPopulations, hasScenarios }).unlocked) {
+          e.preventDefault()
+          navigate(item.to)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate, hasPopulations, hasScenarios])
 
   const prefetchModule = (key: LabModuleKey) => {
     void MODULE_CHUNK_LOADERS[key]()
@@ -227,28 +257,41 @@ function WorkspaceLayout() {
             })}
           </nav>
 
-          {/* Right: Live engine telemetry indicator */}
-          <div
-            className="flex shrink-0 items-center gap-2 rounded-md border border-rule bg-surface px-2.5 py-1.5 text-xs"
-            aria-label={healthQuery.isSuccess ? 'Motor Python conectado' : 'Motor Python sin conexión'}
-          >
-            <span className="relative flex h-2 w-2" aria-hidden="true">
-              {healthQuery.isSuccess ? (
-                <motion.span
-                  animate={{ scale: [1, 1.85, 1], opacity: [0.65, 0, 0.65] }}
-                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute inline-flex h-full w-full rounded-full bg-data-teal"
+          {/* Right: Active population badge + Live engine telemetry indicator */}
+          <div className="flex shrink-0 items-center gap-2">
+            {activePopulationSummary ? (
+              <Link
+                to="/poblaciones"
+                title={`Población activa: ${activePopulationSummary.nombre} (semilla #${activePopulationSummary.semilla})`}
+                className="font-data hidden items-center gap-1.5 rounded-md border border-rule bg-surface px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-tray md:inline-flex"
+              >
+                <Users className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                <span>n={activePopulationSummary.tamano}</span>
+              </Link>
+            ) : null}
+
+            <div
+              className="flex shrink-0 items-center gap-2 rounded-md border border-rule bg-surface px-2.5 py-1.5 text-xs"
+              aria-label={healthQuery.isSuccess ? 'Motor Python conectado' : 'Motor Python sin conexión'}
+            >
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                {healthQuery.isSuccess ? (
+                  <motion.span
+                    animate={{ scale: [1, 1.85, 1], opacity: [0.65, 0, 0.65] }}
+                    transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute inline-flex h-full w-full rounded-full bg-data-teal"
+                  />
+                ) : null}
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${
+                    healthQuery.isSuccess ? 'bg-data-teal' : 'bg-data-ochre'
+                  }`}
                 />
-              ) : null}
-              <span
-                className={`relative inline-flex h-2 w-2 rounded-full ${
-                  healthQuery.isSuccess ? 'bg-data-teal' : 'bg-data-ochre'
-                }`}
-              />
-            </span>
-            <span className="font-data hidden text-ink sm:inline">
-              {healthQuery.isSuccess ? 'Motor activo' : 'Sin conexión'}
-            </span>
+              </span>
+              <span className="font-data hidden text-ink sm:inline">
+                {healthQuery.isSuccess ? 'Motor activo' : 'Sin conexión'}
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -287,9 +330,18 @@ function WorkspaceLayout() {
         }
       >
         <Suspense fallback={<LabLoader label="Cargando módulo…" />}>
-          <Outlet />
+          <motion.div
+            key={location.pathname.split('/')[1] || 'inicio'}
+            initial={{ opacity: 0.92 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+            className={isViewportLocked ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden' : 'flex flex-1 flex-col'}
+          >
+            <Outlet />
+          </motion.div>
         </Suspense>
       </main>
+      <ToastViewport />
     </div>
   )
 }

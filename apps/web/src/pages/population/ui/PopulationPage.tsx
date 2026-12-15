@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { kinetApi, type ConsumerOutcome, type ConsumerUpdateInput, type PopulationConfig } from '@/shared/api'
 import { CATEGORY_LABELS, GENDER_LABELS, formatSoles } from '@/shared/lib'
-import { LabLoader, ProvenanceTag } from '@/shared/ui'
+import { LabLoader, ProvenanceTag, notify } from '@/shared/ui'
 import { useWorkspaceStore } from '@/entities/workspace'
 import {
   classifyConsumer,
@@ -160,6 +160,10 @@ export function PopulationPage() {
       setIsIsolated(false)
       setEditNotice(null)
       setConfigOpen(false)
+      notify({
+        message: 'Población generada',
+        detail: `${created.nombre} · n=${created.tamano} · semilla #${created.semilla}`,
+      })
     },
   })
 
@@ -171,6 +175,7 @@ export function PopulationPage() {
         setActivePopulationId(null)
         setEditedConfig(null)
       }
+      notify({ message: 'Población eliminada', tone: 'info' })
     },
   })
 
@@ -180,6 +185,7 @@ export function PopulationPage() {
       queryClient.invalidateQueries({ queryKey: ['populations'] })
       queryClient.invalidateQueries({ queryKey: ['scenarios'] })
       setActivePopulationId(res.poblacion_id)
+      notify({ message: 'Demostración cargada', detail: 'Población y escenarios listos para explorar.' })
       setActiveScenarioId(res.escenario_base_id)
       setCompareScenarioId(res.escenario_experimento_id)
       setEditedConfig(null)

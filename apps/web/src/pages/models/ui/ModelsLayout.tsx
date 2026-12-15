@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { BarChart3, Crosshair, Info, Lock, SlidersHorizontal, Users } from 'lucide-react'
 import { kinetApi, type MLAlgorithm, type MLModelMetrics, type MLStudy } from '@/shared/api'
-import { EmptyState, LabLoader } from '@/shared/ui'
+import { EmptyState, LabLoader, notify } from '@/shared/ui'
 import { getModuleAccess, useWorkspaceStore } from '@/entities/workspace'
 import type { MLLabContextValue } from '../model/mlLabContext'
 
@@ -132,6 +132,10 @@ export function ModelsLayout() {
             )[0]
           : res.modelos[0]
       setSelectedModelId(best?.modelo_id ?? null)
+      notify({
+        message: 'Modelos entrenados',
+        detail: `${res.modelos.length} algoritmos evaluados en Scikit-learn.`,
+      })
       if (location.pathname.endsWith('/entrenamiento')) {
         navigate('/modelos/evaluacion')
       }
