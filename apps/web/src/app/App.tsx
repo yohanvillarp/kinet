@@ -1,26 +1,43 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { Activity, BrainCircuit, Database, FlaskConical, Footprints, Lock, Users } from 'lucide-react'
 import { kinetApi } from '@/shared/api'
 import { LabLoader } from '@/shared/ui'
-import { getModuleAccess, type LabModuleKey } from '@/entities/workspace'
+import { getModuleAccess, useWorkspaceStore, type LabModuleKey } from '@/entities/workspace'
 import { AppProviders } from './providers/AppProviders'
 
-const HomePage = lazy(() => import('@/pages/home').then((m) => ({ default: m.HomePage })))
-const PopulationPage = lazy(() => import('@/pages/population').then((m) => ({ default: m.PopulationPage })))
-const ProductsPage = lazy(() => import('@/pages/products').then((m) => ({ default: m.ProductsPage })))
-const ProductDetailPage = lazy(() => import('@/pages/products').then((m) => ({ default: m.ProductDetailPage })))
-const ProductComparisonPage = lazy(() => import('@/pages/products').then((m) => ({ default: m.ProductComparisonPage })))
-const MarketPage = lazy(() => import('@/pages/market').then((m) => ({ default: m.MarketPage })))
-const ExperimentsPage = lazy(() => import('@/pages/experiments').then((m) => ({ default: m.ExperimentsPage })))
-const DataPage = lazy(() => import('@/pages/data').then((m) => ({ default: m.DataPage })))
-const ModelsLayout = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsLayout })))
-const ModelsTrainingPage = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsTrainingPage })))
-const ModelsEvaluationPage = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsEvaluationPage })))
-const ModelsPredictionPage = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsPredictionPage })))
+const loadHomePage = () => import('@/pages/home')
+const loadPopulationPage = () => import('@/pages/population')
+const loadProductsPage = () => import('@/pages/products')
+const loadMarketPage = () => import('@/pages/market')
+const loadExperimentsPage = () => import('@/pages/experiments')
+const loadDataPage = () => import('@/pages/data')
+const loadModelsPage = () => import('@/pages/models')
+
+const HomePage = lazy(() => loadHomePage().then((m) => ({ default: m.HomePage })))
+const PopulationPage = lazy(() => loadPopulationPage().then((m) => ({ default: m.PopulationPage })))
+const ProductsPage = lazy(() => loadProductsPage().then((m) => ({ default: m.ProductsPage })))
+const ProductDetailPage = lazy(() => loadProductsPage().then((m) => ({ default: m.ProductDetailPage })))
+const ProductComparisonPage = lazy(() => loadProductsPage().then((m) => ({ default: m.ProductComparisonPage })))
+const MarketPage = lazy(() => loadMarketPage().then((m) => ({ default: m.MarketPage })))
+const ExperimentsPage = lazy(() => loadExperimentsPage().then((m) => ({ default: m.ExperimentsPage })))
+const DataPage = lazy(() => loadDataPage().then((m) => ({ default: m.DataPage })))
+const ModelsLayout = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsLayout })))
+const ModelsTrainingPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsTrainingPage })))
+const ModelsEvaluationPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsEvaluationPage })))
+const ModelsPredictionPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsPredictionPage })))
 const NotFoundPage = lazy(() => import('@/pages/not-found').then((m) => ({ default: m.NotFoundPage })))
+
+const MODULE_CHUNK_LOADERS: Record<LabModuleKey, () => Promise<unknown>> = {
+  poblaciones: loadPopulationPage,
+  productos: loadProductsPage,
+  mercado: loadMarketPage,
+  experimentos: loadExperimentsPage,
+  datos: loadDataPage,
+  modelos: loadModelsPage,
+}
 
 const NAV_ITEMS: Array<{ key: LabModuleKey; to: string; label: string; icon: typeof Users }> = [
   { key: 'poblaciones', to: '/poblaciones', label: 'Poblaciones', icon: Users },
@@ -56,6 +73,9 @@ function KinetBrandMark() {
 
 function WorkspaceLayout() {
   const location = useLocation()
+  const queryClient = useQueryClient()
+  const isFetching = useIsFetching()
+  const { activePopulationId } = useWorkspaceStore()
   const healthQuery = useQuery({
     queryKey: ['api-health'],
     queryFn: kinetApi.checkHealth,
@@ -67,6 +87,23 @@ function WorkspaceLayout() {
   const readiness = {
     hasPopulations: (populationsQuery.data?.length ?? 0) > 0,
     hasScenarios: (scenariosQuery.data?.length ?? 0) > 0,
+  }
+
+  const prefetchModule = (key: LabModuleKey) => {
+    void MODULE_CHUNK_LOADERS[key]()
+    const popId = activePopulationId ?? populationsQuery.data?.[0]?.id ?? null
+    if (key === 'productos' || key === 'mercado' || key === 'experimentos') {
+      void queryClient.prefetchQuery({ queryKey: ['products'], queryFn: kinetApi.listProducts })
+    }
+    if ((key === 'poblaciones' || key === 'mercado' || key === 'modelos') && popId) {
+      void queryClient.prefetchQuery({
+        queryKey: ['population', popId],
+        queryFn: () => kinetApi.getPopulation(popId),
+      })
+    }
+    if (key === 'modelos') {
+      void queryClient.prefetchQuery({ queryKey: ['ml-models'], queryFn: kinetApi.listMLModels })
+    }
   }
 
   const isViewportLocked =
@@ -91,6 +128,16 @@ function WorkspaceLayout() {
 
       {/* Custom Laboratory Studio Navbar */}
       <header className="sticky top-0 z-30 border-b border-rule bg-panel/95 backdrop-blur-xs">
+        {/* Subtle top activity indicator during background fetches */}
+        {isFetching > 0 ? (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-signal/15">
+            <motion.div
+              className="h-full w-1/3 bg-signal"
+              animate={{ x: ['-100%', '400%'] }}
+              transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          </div>
+        ) : null}
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 lg:flex-nowrap lg:px-5">
           {/* Left: Kinet kinetic emblem + title */}
           <Link
@@ -144,6 +191,8 @@ function WorkspaceLayout() {
                 <NavLink
                   key={to}
                   to={to}
+                  onMouseEnter={() => prefetchModule(key)}
+                  onFocus={() => prefetchModule(key)}
                   className="relative shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
                 >
                   {isCurrent ? (

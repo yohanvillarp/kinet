@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { BarChart3, Crosshair, Info, Lock, SlidersHorizontal, Users } from 'lucide-react'
 import { kinetApi, type MLAlgorithm, type MLModelMetrics, type MLStudy } from '@/shared/api'
-import { EmptyState } from '@/shared/ui'
+import { EmptyState, LabLoader } from '@/shared/ui'
 import { getModuleAccess, useWorkspaceStore } from '@/entities/workspace'
 import type { MLLabContextValue } from '../model/mlLabContext'
 
@@ -171,7 +171,15 @@ export function ModelsLayout() {
     hasScenarios: scenarios.length > 0,
   })
 
-  if (!populationsQuery.isPending && !moduleAccess.unlocked) {
+  if (populationsQuery.isPending) {
+    return (
+      <div className="flex flex-1 p-4">
+        <LabLoader label="Cargando laboratorio predictivo…" detail="Preparando poblaciones, escenarios y modelos guardados" />
+      </div>
+    )
+  }
+
+  if (!moduleAccess.unlocked) {
     return (
       <div className="flex flex-1 p-4">
         <EmptyState

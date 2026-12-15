@@ -5,7 +5,9 @@ import { MotionConfig } from 'motion/react'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 15_000,
+      staleTime: 2 * 60_000,
+      gcTime: 15 * 60_000,
+      refetchOnWindowFocus: false,
       retry: 1,
     },
   },

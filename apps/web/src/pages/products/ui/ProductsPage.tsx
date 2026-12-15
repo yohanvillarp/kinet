@@ -11,7 +11,7 @@ import {
   type ProductInput,
 } from '@/shared/api'
 import { CATEGORY_LABELS, CHANNEL_LABELS, formatSoles } from '@/shared/lib'
-import { FootwearGlyph, ProvenanceTag } from '@/shared/ui'
+import { FootwearGlyph, LabLoader, ProvenanceTag } from '@/shared/ui'
 import { useWorkspaceStore } from '@/entities/workspace'
 
 const productSchema = z
@@ -344,7 +344,9 @@ export function ProductsPage() {
       {!isFormRoute ? <><div className="grid grid-cols-1 gap-4">
         {/* Left: Visual Footwear Gallery (default) or Table View */}
         <section>
-          {viewMode === 'galeria' ? (
+          {productsQuery.isPending ? (
+            <LabLoader label="Cargando catálogo experimental…" detail="Obteniendo modelos de calzado y atributos" />
+          ) : viewMode === 'galeria' ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {filteredProducts.map((p) => {
                 const marginPct = Math.round(((p.precio - p.costo_unitario) / p.precio) * 100)
