@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #eef1f4;
+  --color-surface: #f6f8fa;
+  --color-panel: #ffffff;
+  --color-tray: #e2e7ed;
+  --color-stage: #16191d;
+  --color-stage-elevated: #1f242b;
+  --color-stage-border: #2c333d;
+  --color-ink: #17181a;
+  --color-ink-muted: #4b5563;
+  --color-rule: #cfd7e0;
+  --color-signal: #b93e18;
+  --color-signal-deep: #993111;
+  --color-data-teal: #1f6f50;
+  --color-data-cobalt: #1d4ed8;
+  --color-data-ochre: #9a5b13;
+  --color-data-plum: #6d28d9;
+  --color-data-moss: #1f6f50;
+  --color-data-stone: #475569;
+
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: #f3d2c5;
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+.font-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

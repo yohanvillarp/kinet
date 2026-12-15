@@ -1,0 +1,261 @@
+import { Suspense, lazy } from 'react'
+import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { motion } from 'motion/react'
+import { Activity, BrainCircuit, Database, FlaskConical, Footprints, Lock, Users } from 'lucide-react'
+import { kinetApi } from '@/shared/api'
+import { LabLoader } from '@/shared/ui'
+import { getModuleAccess, type LabModuleKey } from '@/entities/workspace'
+import { AppProviders } from './providers/AppProviders'
+
+const HomePage = lazy(() => import('@/pages/home').then((m) => ({ default: m.HomePage })))
+const PopulationPage = lazy(() => import('@/pages/population').then((m) => ({ default: m.PopulationPage })))
+const ProductsPage = lazy(() => import('@/pages/products').then((m) => ({ default: m.ProductsPage })))
+const ProductDetailPage = lazy(() => import('@/pages/products').then((m) => ({ default: m.ProductDetailPage })))
+const ProductComparisonPage = lazy(() => import('@/pages/products').then((m) => ({ default: m.ProductComparisonPage })))
+const MarketPage = lazy(() => import('@/pages/market').then((m) => ({ default: m.MarketPage })))
+const ExperimentsPage = lazy(() => import('@/pages/experiments').then((m) => ({ default: m.ExperimentsPage })))
+const DataPage = lazy(() => import('@/pages/data').then((m) => ({ default: m.DataPage })))
+const ModelsLayout = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsLayout })))
+const ModelsTrainingPage = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsTrainingPage })))
+const ModelsEvaluationPage = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsEvaluationPage })))
+const ModelsPredictionPage = lazy(() => import('@/pages/models').then((m) => ({ default: m.ModelsPredictionPage })))
+const NotFoundPage = lazy(() => import('@/pages/not-found').then((m) => ({ default: m.NotFoundPage })))
+
+const NAV_ITEMS: Array<{ key: LabModuleKey; to: string; label: string; icon: typeof Users }> = [
+  { key: 'poblaciones', to: '/poblaciones', label: 'Poblaciones', icon: Users },
+  { key: 'productos', to: '/productos', label: 'Productos', icon: Footprints },
+  { key: 'mercado', to: '/mercado', label: 'Mercado', icon: Activity },
+  { key: 'experimentos', to: '/experimentos', label: 'Experimentos', icon: FlaskConical },
+  { key: 'datos', to: '/datos', label: 'Datos', icon: Database },
+  { key: 'modelos', to: '/modelos', label: 'Modelos', icon: BrainCircuit },
+]
+
+function KinetBrandMark() {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7 shrink-0" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#16191d" stroke="#2c333d" strokeWidth="1.2" />
+      {/* Kinetic trajectory arc + footwear sole vector */}
+      <path
+        d="M7.5 21.5C11.5 22.8 18.5 22.6 24.5 19.2"
+        stroke="#b93e18"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M9.5 17.5L13.5 10.5L17.5 15.5L22.5 11.5"
+        stroke="#f6f8fa"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="22.5" cy="11.5" r="2.1" fill="#34d399" />
+    </svg>
+  )
+}
+
+function WorkspaceLayout() {
+  const location = useLocation()
+  const healthQuery = useQuery({ queryKey: ['api-health'], queryFn: kinetApi.checkHealth, retry: 0 })
+  const populationsQuery = useQuery({ queryKey: ['populations'], queryFn: kinetApi.listPopulations })
+  const scenariosQuery = useQuery({ queryKey: ['scenarios'], queryFn: () => kinetApi.listScenarios() })
+  const readiness = {
+    hasPopulations: (populationsQuery.data?.length ?? 0) > 0,
+    hasScenarios: (scenariosQuery.data?.length ?? 0) > 0,
+  }
+
+  const isViewportLocked =
+    location.pathname.startsWith('/poblaciones') ||
+    location.pathname.startsWith('/experimentos') ||
+    location.pathname.startsWith('/modelos') ||
+    location.pathname.startsWith('/datos')
+
+  return (
+    <div
+      className={`flex flex-col bg-paper text-ink ${
+        isViewportLocked ? 'min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden' : 'min-h-screen'
+      }`}
+    >
+      {/* Zero-layout-shift skip link using transform */}
+      <a
+        href="#contenido"
+        className="fixed top-2 left-3 z-50 -translate-y-16 rounded border border-rule bg-panel px-3 py-1.5 text-xs font-medium text-ink shadow-sm transition-transform focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+      >
+        Saltar al contenido
+      </a>
+
+      {/* Custom Laboratory Studio Navbar */}
+      <header className="sticky top-0 z-30 border-b border-rule bg-panel/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-3 py-2 lg:flex-nowrap lg:px-5">
+          {/* Left: Kinet kinetic emblem + title */}
+          <Link
+            to="/"
+            aria-label="Kinet, inicio"
+            className="group flex shrink-0 items-center gap-2.5 rounded-md pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+          >
+            <motion.div
+              whileHover={{ rotate: -4, scale: 1.04 }}
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 450, damping: 24 }}
+            >
+              <KinetBrandMark />
+            </motion.div>
+            <div className="flex flex-col leading-none">
+              <span className="font-display text-base font-bold tracking-tight text-ink">Kinet</span>
+              <span className="mt-0.5 text-xs text-ink-muted">Lab de calzado</span>
+            </div>
+          </Link>
+
+          {/* Center: Optical instrument navigation tray with Motion layoutId spring indicator */}
+          <nav
+            aria-label="Módulos del laboratorio"
+            className="flex items-center gap-0.5 overflow-x-auto rounded-lg border border-rule/80 bg-surface p-1"
+          >
+            {NAV_ITEMS.map(({ key, to, label, icon: Icon }) => {
+              const access = getModuleAccess(key, readiness)
+              const isLocked = !access.unlocked
+              const isCurrent = !isLocked && (location.pathname === to || location.pathname.startsWith(`${to}/`))
+
+              if (isLocked) {
+                return (
+                  <button
+                    key={to}
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title={access.reason ?? undefined}
+                    className="relative shrink-0 cursor-not-allowed rounded-md opacity-45"
+                  >
+                    <span className="relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink-muted">
+                      <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                      <span>{label}</span>
+                      <Lock aria-hidden="true" className="h-3 w-3 shrink-0 text-ink-muted" />
+                    </span>
+                  </button>
+                )
+              }
+
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className="relative shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+                >
+                  {isCurrent ? (
+                    <motion.span
+                      layoutId="kinet-nav-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
+                      className="absolute inset-0 rounded-md bg-stage shadow-xs"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-3 bottom-0.5 left-3 h-0.5 rounded-full bg-signal"
+                      />
+                    </motion.span>
+                  ) : null}
+
+                  <motion.span
+                    whileTap={{ scale: 0.97 }}
+                    className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+                      isCurrent ? 'text-panel' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                        isCurrent ? 'text-panel' : 'text-ink-muted'
+                      }`}
+                    />
+                    <span>{label}</span>
+                  </motion.span>
+                </NavLink>
+              )
+            })}
+          </nav>
+
+          {/* Right: Live engine telemetry indicator */}
+          <div
+            className="flex shrink-0 items-center gap-2 rounded-md border border-rule bg-surface px-2.5 py-1.5 text-xs"
+            aria-label={healthQuery.isSuccess ? 'Motor Python conectado' : 'Motor Python sin conexión'}
+          >
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              {healthQuery.isSuccess ? (
+                <motion.span
+                  animate={{ scale: [1, 1.85, 1], opacity: [0.65, 0, 0.65] }}
+                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                  className="absolute inline-flex h-full w-full rounded-full bg-data-teal"
+                />
+              ) : null}
+              <span
+                className={`relative inline-flex h-2 w-2 rounded-full ${
+                  healthQuery.isSuccess ? 'bg-data-teal' : 'bg-data-ochre'
+                }`}
+              />
+            </span>
+            <span className="font-data hidden text-ink sm:inline">
+              {healthQuery.isSuccess ? 'Motor activo' : 'Sin conexión'}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {healthQuery.isError ? (
+        <div role="status" className="border-b border-data-ochre/40 bg-data-ochre/10 px-4 py-2 text-xs text-ink">
+          No se detectó el backend en <code className="font-data">http://127.0.0.1:8000</code>. Inícialo desde{' '}
+          <code className="font-data">apps/api</code> para cargar datos.
+        </div>
+      ) : null}
+
+      <main
+        id="contenido"
+        className={
+          isViewportLocked
+            ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+            : 'mx-auto flex w-full max-w-[1680px] flex-1 flex-col p-3 lg:p-4'
+        }
+      >
+        <Suspense fallback={<LabLoader label="Cargando módulo…" />}>
+          <Outlet />
+        </Suspense>
+      </main>
+    </div>
+  )
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<WorkspaceLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="poblaciones" element={<PopulationPage />} />
+        <Route path="productos" element={<ProductsPage />} />
+        <Route path="productos/nuevo" element={<ProductsPage />} />
+        <Route path="productos/:id" element={<ProductDetailPage />} />
+        <Route path="productos/:id/editar" element={<ProductsPage />} />
+        <Route path="productos/comparar" element={<ProductComparisonPage />} />
+        <Route path="mercado" element={<MarketPage />} />
+        <Route path="mercado/:id" element={<MarketPage />} />
+        <Route path="experimentos" element={<ExperimentsPage />} />
+        <Route path="experimentos/:id" element={<ExperimentsPage />} />
+        <Route path="datos" element={<DataPage />} />
+        <Route path="modelos" element={<ModelsLayout />}>
+          <Route index element={<Navigate to="/modelos/entrenamiento" replace />} />
+          <Route path="entrenamiento" element={<ModelsTrainingPage />} />
+          <Route path="evaluacion" element={<ModelsEvaluationPage />} />
+          <Route path="prediccion" element={<ModelsPredictionPage />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export function App() {
+  return (
+    <AppProviders>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AppProviders>
+  )
+}
