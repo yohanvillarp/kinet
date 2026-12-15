@@ -1,6 +1,18 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import type { MLAlgorithm } from '@/shared/api'
+import type { MLAlgorithm, SimulationState } from '@/shared/api'
+
+export type PopulationGroupByPref =
+  | 'completa'
+  | 'genero'
+  | 'edad'
+  | 'ingresos'
+  | 'estilo'
+  | 'sensibilidad'
+  | 'comportamiento'
+
+export type PopulationRepPref = 'auto' | 'figuras' | 'puntos' | 'agregado'
+export type ExperimentsDiffFilterPref = 'todos' | 'cambios' | 'solo_b' | 'solo_a' | 'ambos' | 'ninguno'
 
 export interface LabMLPreferences {
   algorithms: MLAlgorithm[]
@@ -13,24 +25,56 @@ export interface LabMLPreferences {
 }
 
 export interface LabPreferences {
+  // Población
+  populationGroupBy: PopulationGroupByPref
+  populationRepresentation: PopulationRepPref
+  populationShowTable: boolean
+  populationSelectedGroups: string[]
+  populationIsIsolated: boolean
+  // Productos
+  productsViewMode: 'galeria' | 'tabla'
+  productsCategory: string
+  // Mercado
   marketSpeedMs: number
   marketAdReach: number
   marketAdInfluence: number
   marketShowConfig: boolean
+  marketStateFilter: SimulationState | 'todos'
+  marketSelectedProductIds: string[]
   marketStepByScenario: Record<string, number>
+  // Experimentos
   experimentsViewMode: 'unificado' | 'dual'
+  experimentsDiffFilter: ExperimentsDiffFilterPref
+  // Datos
   dataExploreMode: 'tabla' | 'distribuciones' | 'correlaciones'
+  dataHiddenColsByDataset: Record<string, Record<string, boolean>>
+  // Modelos
+  predictionMode: 'existente' | 'nuevo'
+  predictionSplitFilter: 'todos' | 'prueba' | 'entrenamiento'
   mlConfig: LabMLPreferences
 }
 
 export const DEFAULT_LAB_PREFERENCES: LabPreferences = {
+  populationGroupBy: 'estilo',
+  populationRepresentation: 'auto',
+  populationShowTable: false,
+  populationSelectedGroups: [],
+  populationIsIsolated: false,
+  productsViewMode: 'galeria',
+  productsCategory: 'todas',
   marketSpeedMs: 1000,
   marketAdReach: 0.45,
   marketAdInfluence: 0.25,
   marketShowConfig: true,
+  marketStateFilter: 'todos',
+  marketSelectedProductIds: [],
   marketStepByScenario: {},
   experimentsViewMode: 'unificado',
+  experimentsDiffFilter: 'todos',
   dataExploreMode: 'tabla',
+  dataHiddenColsByDataset: {},
+  predictionMode: 'existente',
+  predictionSplitFilter: 'todos',
   mlConfig: {
     algorithms: ['dummy', 'logistic_regression', 'knn', 'decision_tree'],
     testSize: 0.25,
@@ -55,6 +99,7 @@ interface WorkspaceState {
   updatePreferences: (patch: Partial<Omit<LabPreferences, 'mlConfig'>>) => void
   setMarketScenarioStep: (scenarioId: string, step: number) => void
   clearMarketScenarioStep: (scenarioId: string) => void
+  setDataHiddenCols: (dataset: string, hidden: Record<string, boolean>) => void
   updateMlConfig: (patch: Partial<LabMLPreferences>) => void
 }
 
@@ -71,12 +116,16 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           if (state.activePopulationId === activePopulationId) {
             return { selectedConsumerId: null }
           }
-          // Switching or regenerating population must clear stale scenarios from previous populations
           return {
             activePopulationId,
             activeScenarioId: null,
             compareScenarioId: null,
             selectedConsumerId: null,
+            preferences: {
+              ...state.preferences,
+              populationSelectedGroups: [],
+              populationIsIsolated: false,
+            },
           }
         }),
       setActiveScenarioId: (activeScenarioId) => set({ activeScenarioId }),
@@ -107,6 +156,16 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             },
           }
         }),
+      setDataHiddenCols: (dataset, hidden) =>
+        set((state) => ({
+          preferences: {
+            ...state.preferences,
+            dataHiddenColsByDataset: {
+              ...state.preferences.dataHiddenColsByDataset,
+              [dataset]: hidden,
+            },
+          },
+        })),
       updateMlConfig: (patch) =>
         set((state) => ({
           preferences: {
@@ -117,7 +176,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     }),
     {
       name: 'kinet-laboratory-context',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ activePopulationId, activeScenarioId, compareScenarioId, preferences }) => ({
         activePopulationId,
@@ -135,6 +194,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(
             ...(persisted.preferences ?? {}),
             marketStepByScenario: {
               ...(persisted.preferences?.marketStepByScenario ?? {}),
+            },
+            dataHiddenColsByDataset: {
+              ...(persisted.preferences?.dataHiddenColsByDataset ?? {}),
             },
             mlConfig: {
               ...DEFAULT_LAB_PREFERENCES.mlConfig,

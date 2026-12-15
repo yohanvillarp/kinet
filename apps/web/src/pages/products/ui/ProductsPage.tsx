@@ -12,6 +12,7 @@ import {
 } from '@/shared/api'
 import { CATEGORY_LABELS, CHANNEL_LABELS, formatSoles } from '@/shared/lib'
 import { FootwearGlyph, ProvenanceTag } from '@/shared/ui'
+import { useWorkspaceStore } from '@/entities/workspace'
 
 const productSchema = z
   .object({
@@ -71,10 +72,13 @@ export function ProductsPage() {
   const location = useLocation()
   const { id: routeProductId } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { preferences, updatePreferences } = useWorkspaceStore()
   const isFormRoute = location.pathname === '/productos/nuevo' || location.pathname.endsWith('/editar')
   const editingId = location.pathname.endsWith('/editar') ? routeProductId ?? null : null
-  const categoryFilter = searchParams.get('categoria') ?? 'todas'
-  const viewMode = searchParams.get('vista') === 'tabla' ? 'tabla' : 'galeria'
+  const categoryFilter = searchParams.get('categoria') ?? preferences.productsCategory
+  const vistaParam = searchParams.get('vista')
+  const viewMode: 'galeria' | 'tabla' =
+    vistaParam === 'tabla' ? 'tabla' : vistaParam === 'galeria' ? 'galeria' : preferences.productsViewMode
   const compareIds = (searchParams.get('comparar') ?? '').split(',').filter(Boolean).slice(0, 4)
 
   const productsQuery = useQuery({ queryKey: ['products'], queryFn: kinetApi.listProducts })
@@ -130,6 +134,8 @@ export function ProductsPage() {
   }, [editingId, isFormRoute, products, reset])
 
   const updateSearch = (key: string, value: string | null) => {
+    if (key === 'categoria') updatePreferences({ productsCategory: value ?? 'todas' })
+    if (key === 'vista') updatePreferences({ productsViewMode: value === 'tabla' ? 'tabla' : 'galeria' })
     setSearchParams((params) => {
       if (value) params.set(key, value)
       else params.delete(key)

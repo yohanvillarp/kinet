@@ -45,7 +45,8 @@ export function ExperimentsPage() {
   const [infoOpen, setInfoOpen] = useState(false)
   const viewMode = preferences.experimentsViewMode
   const setViewMode = (mode: 'unificado' | 'dual') => updatePreferences({ experimentsViewMode: mode })
-  const [diffFilter, setDiffFilter] = useState<DiffFilter>('todos')
+  const diffFilter = preferences.experimentsDiffFilter as DiffFilter
+  const setDiffFilter = (next: DiffFilter) => updatePreferences({ experimentsDiffFilter: next })
   const [selectedConsumerId, setSelectedConsumerId] = useState<string | null>(null)
 
   // Experiment creator parameters

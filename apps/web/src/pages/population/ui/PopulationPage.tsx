@@ -71,10 +71,12 @@ export function PopulationPage() {
     activePopulationId,
     activeScenarioId,
     selectedConsumerId,
+    preferences,
     setActivePopulationId,
     setActiveScenarioId,
     setCompareScenarioId,
     setSelectedConsumerId,
+    updatePreferences,
   } = useWorkspaceStore()
 
   const canvasApiRef = useRef<CanvasApiHandle | null>(null)
@@ -85,14 +87,28 @@ export function PopulationPage() {
     popId: string | null
     config: PopulationConfig
   } | null>(null)
-  const [groupBy, setGroupBy] = useState<GroupByMode>('estilo')
-  const [representation, setRepresentation] = useState<RepresentationMode>('auto')
-  const [selectedGroups, setSelectedGroups] = useState<string[]>([])
+  const groupBy = preferences.populationGroupBy as GroupByMode
+  const setGroupBy = (next: GroupByMode) => updatePreferences({ populationGroupBy: next })
+  const representation = preferences.populationRepresentation as RepresentationMode
+  const setRepresentation = (next: RepresentationMode) => updatePreferences({ populationRepresentation: next })
+  const selectedGroups = preferences.populationSelectedGroups
+  const setSelectedGroups = (updater: string[] | ((prev: string[]) => string[])) => {
+    const next = typeof updater === 'function' ? updater(selectedGroups) : updater
+    updatePreferences({ populationSelectedGroups: next })
+  }
   const [hoveredLegendGroup, setHoveredLegendGroup] = useState<string | null>(null)
-  const [isIsolated, setIsIsolated] = useState(false)
+  const isIsolated = preferences.populationIsIsolated
+  const setIsIsolated = (updater: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof updater === 'function' ? updater(isIsolated) : updater
+    updatePreferences({ populationIsIsolated: next })
+  }
   const [zoomPct, setZoomPct] = useState(100)
   const [searchTerm, setSearchTerm] = useState('')
-  const [showTable, setShowTable] = useState(false)
+  const showTable = preferences.populationShowTable
+  const setShowTable = (updater: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof updater === 'function' ? updater(showTable) : updater
+    updatePreferences({ populationShowTable: next })
+  }
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   // Coordinated contextual overlay drawers (closed by default so canvas dominates!)

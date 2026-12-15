@@ -46,12 +46,14 @@ export function MarketPage() {
   const setAdReach = (v: number) => updatePreferences({ marketAdReach: v })
   const adInfluence = preferences.marketAdInfluence
   const setAdInfluence = (v: number) => updatePreferences({ marketAdInfluence: v })
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
+  const selectedProductIds = preferences.marketSelectedProductIds
+  const setSelectedProductIds = (ids: string[]) => updatePreferences({ marketSelectedProductIds: ids })
 
   const [isPlaying, setIsPlaying] = useState(false)
   const speedMs = preferences.marketSpeedMs
   const setSpeedMs = (ms: number) => updatePreferences({ marketSpeedMs: ms })
-  const [stateFilter, setStateFilter] = useState<SimulationState | 'todos'>('todos')
+  const stateFilter = preferences.marketStateFilter
+  const setStateFilter = (st: SimulationState | 'todos') => updatePreferences({ marketStateFilter: st })
 
   const populationsQuery = useQuery({ queryKey: ['populations'], queryFn: kinetApi.listPopulations })
   const productsQuery = useQuery({ queryKey: ['products'], queryFn: kinetApi.listProducts })

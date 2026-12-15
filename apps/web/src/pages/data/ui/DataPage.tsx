@@ -50,6 +50,7 @@ export function DataPage() {
     setActivePopulationId,
     setActiveScenarioId,
     updatePreferences,
+    setDataHiddenCols,
   } = useWorkspaceStore()
   const [searchParams, setSearchParams] = useSearchParams()
   const datasetParam = searchParams.get('dataset')
@@ -58,7 +59,6 @@ export function DataPage() {
   const setExploreMode = (mode: ExploreMode) => updatePreferences({ dataExploreMode: mode })
   const [globalFilter, setGlobalFilter] = useState('')
   const [structuredFilters, setStructuredFilters] = useState<StructuredFilter[]>([])
-  const [hiddenCols, setHiddenCols] = useState<Record<string, boolean>>({})
   const [columnSearch, setColumnSearch] = useState('')
   const [showColumnMenu, setShowColumnMenu] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
@@ -94,6 +94,17 @@ export function DataPage() {
       : 'consumidores'
   const datasetType: DatasetType =
     !hasScenarios && isScenarioDataset(requestedDataset) ? 'consumidores' : requestedDataset
+
+  const hiddenCols = useMemo(
+    () => preferences.dataHiddenColsByDataset[datasetType] ?? {},
+    [preferences.dataHiddenColsByDataset, datasetType],
+  )
+  const setHiddenCols = (
+    updater: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
+  ) => {
+    const next = typeof updater === 'function' ? updater(hiddenCols) : updater
+    setDataHiddenCols(datasetType, next)
+  }
 
   const datasetQuery = useQuery({
     queryKey: ['dataset', datasetType, effectivePopId, effectiveScenarioId],
@@ -290,7 +301,6 @@ export function DataPage() {
       params.set('dataset', nextType)
       return params
     })
-    setHiddenCols({})
     setStructuredFilters([])
     setInspectedCol(null)
     setGlobalFilter('')

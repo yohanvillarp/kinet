@@ -7,6 +7,7 @@ import { Crosshair, Search, SlidersHorizontal, UserCheck, UserPlus } from 'lucid
 import { kinetApi, type MLPredictResponse } from '@/shared/api'
 import { CATEGORY_LABELS, CHANNEL_LABELS, formatPercent, formatSoles } from '@/shared/lib'
 import { EmptyState } from '@/shared/ui'
+import { useWorkspaceStore } from '@/entities/workspace'
 import {
   PREDICTOR_SPECS,
   formatTargetClass,
@@ -19,11 +20,14 @@ type SplitFilter = 'todos' | 'prueba' | 'entrenamiento'
 export function ModelsPredictionPage() {
   const ctx = useOutletContext<MLLabContextValue>()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { preferences, updatePreferences } = useWorkspaceStore()
   const urlConsumerId = searchParams.get('consumidor')
 
-  const [mode, setMode] = useState<PredictionMode>('existente')
+  const mode = preferences.predictionMode
+  const setMode = (next: PredictionMode) => updatePreferences({ predictionMode: next })
   const [searchQuery, setSearchQuery] = useState('')
-  const [splitFilter, setSplitFilter] = useState<SplitFilter>('todos')
+  const splitFilter = preferences.predictionSplitFilter
+  const setSplitFilter = (next: SplitFilter) => updatePreferences({ predictionSplitFilter: next })
   const [manualConsumerId, setManualConsumerId] = useState<string | null>(null)
   const [customProfile, setCustomProfile] = useState<Record<string, number | string>>(() => {
     const init: Record<string, number | string> = {}
