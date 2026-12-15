@@ -56,7 +56,12 @@ function KinetBrandMark() {
 
 function WorkspaceLayout() {
   const location = useLocation()
-  const healthQuery = useQuery({ queryKey: ['api-health'], queryFn: kinetApi.checkHealth, retry: 0 })
+  const healthQuery = useQuery({
+    queryKey: ['api-health'],
+    queryFn: kinetApi.checkHealth,
+    retry: import.meta.env.DEV ? 0 : 1,
+    retryDelay: 2500,
+  })
   const populationsQuery = useQuery({ queryKey: ['populations'], queryFn: kinetApi.listPopulations })
   const scenariosQuery = useQuery({ queryKey: ['scenarios'], queryFn: () => kinetApi.listScenarios() })
   const readiness = {
@@ -200,9 +205,27 @@ function WorkspaceLayout() {
       </header>
 
       {healthQuery.isError ? (
-        <div role="status" className="border-b border-data-ochre/40 bg-data-ochre/10 px-4 py-2 text-xs text-ink">
-          No se detectó el backend en <code className="font-data">http://127.0.0.1:8000</code>. Inícialo desde{' '}
-          <code className="font-data">apps/api</code> para cargar datos.
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-data-ochre/40 bg-data-ochre/10 px-4 py-2 text-xs text-ink"
+        >
+          {import.meta.env.DEV ? (
+            <span>
+              No se detectó el backend local en <code className="font-data">http://127.0.0.1:8000</code>. Inícialo desde{' '}
+              <code className="font-data">apps/api</code> para cargar datos.
+            </span>
+          ) : (
+            <span>
+              No se pudo conectar con el servidor de simulación en este momento. Si el servicio está iniciando, intenta de nuevo en unos segundos.
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => healthQuery.refetch()}
+            className="rounded border border-rule bg-panel px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-tray"
+          >
+            Reintentar
+          </button>
         </div>
       ) : null}
 
