@@ -15,15 +15,11 @@ import {
   ExternalLink,
   GitBranch,
   GripVertical,
-  HardDrive,
   Layers,
-  ListTree,
   Maximize2,
   Minimize2,
-  Repeat,
   Scale,
   ShieldCheck,
-  Workflow,
   X,
 } from 'lucide-react'
 import {
@@ -38,8 +34,6 @@ import {
 } from '../model/mlFlowData'
 import { FlowDiagramCanvas } from './FlowDiagramCanvas'
 
-type ViewMode = 'diagrama' | 'fases'
-
 const MODULE_SUMMARY_ORDER: BackendModuleName[] = [
   'routes.py',
   'entrenamiento.py',
@@ -48,6 +42,32 @@ const MODULE_SUMMARY_ORDER: BackendModuleName[] = [
   'metricas.py',
   'serializacion.py',
 ]
+
+const DRAWER_WIDTH_STORAGE_KEY = 'kinet-ml-flow-drawer-width'
+const DRAWER_MIN_WIDTH = 380
+const DRAWER_DEFAULT_WIDTH = 440
+
+function readSavedDrawerWidth(): number {
+  if (typeof window === 'undefined') return DRAWER_DEFAULT_WIDTH
+  const maxWidth = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+  try {
+    const raw = window.localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY)
+    if (!raw) return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
+    return Math.min(maxWidth, Math.max(DRAWER_MIN_WIDTH, Math.round(parsed)))
+  } catch {
+    return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
+  }
+}
+
+function saveDrawerWidth(width: number): void {
+  try {
+    window.localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(Math.round(width)))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
 
 function ModuleIcon({ module, className }: { module: BackendModuleName; className?: string }) {
   switch (module) {
@@ -69,7 +89,6 @@ function ModuleIcon({ module, className }: { module: BackendModuleName; classNam
 export function ModelsFlowPage() {
   const prefersReduced = useReducedMotion()
   const [flowId, setFlowId] = useState<MLFlowId>('entrenamiento')
-  const [viewMode, setViewMode] = useState<ViewMode>('diagrama')
   const [selectedNodeId, setSelectedNodeId] = useState<string>(ML_FLOWS.entrenamiento.nodes[0].id)
   const [drawerOpen, setDrawerOpen] = useState(true)
   const splitContainerRef = useRef<HTMLDivElement | null>(null)
@@ -82,7 +101,6 @@ export function ModelsFlowPage() {
   }, [activeFlow, selectedNodeId])
 
   const selectedNode = activeFlow.nodes[selectedIndex]
-  const nextNode = selectedIndex < activeFlow.nodes.length - 1 ? activeFlow.nodes[selectedIndex + 1] : null
 
   // Keyboard navigation: ArrowLeft / ArrowRight + Escape to close right panel
   useEffect(() => {
@@ -110,11 +128,9 @@ export function ModelsFlowPage() {
     setSelectedNodeId(ML_FLOWS[nextFlow].nodes[0].id)
   }
 
-  const selectNodeManually = (id: string, openDrawer = true) => {
+  const selectNodeManually = (id: string) => {
     setSelectedNodeId(id)
-    if (openDrawer && viewMode === 'diagrama') {
-      setDrawerOpen(true)
-    }
+    setDrawerOpen(true)
   }
 
   const goPrev = () => {
@@ -127,85 +143,43 @@ export function ModelsFlowPage() {
 
   const transitionFast = prefersReduced ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' as const }
 
-  const phase1Nodes =
-    flowId === 'entrenamiento'
-      ? activeFlow.nodes.filter((n) => !n.inLoop)
-      : activeFlow.nodes.slice(0, 2)
-  const phase2Nodes =
-    flowId === 'entrenamiento'
-      ? activeFlow.nodes.filter((n) => n.inLoop)
-      : activeFlow.nodes.slice(2)
-
   return (
     <div className="mx-auto flex w-full max-w-[1480px] flex-1 flex-col gap-5 pb-8">
-      {/* Minimal header: flow switcher + view mode switcher + stepper */}
+      {/* Minimal header: flow switcher + stepper */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Flow selector */}
-          <div
-            role="tablist"
-            aria-label="Flujo del módulo Machine Learning"
-            className="inline-flex rounded-md border border-rule bg-surface p-0.5"
-          >
-            {(Object.keys(ML_FLOWS) as MLFlowId[]).map((id) => {
-              const flow = ML_FLOWS[id]
-              const active = flowId === id
-              return (
-                <button
-                  key={id}
-                  role="tab"
-                  type="button"
-                  aria-selected={active}
-                  onClick={() => switchFlow(id)}
-                  className={`relative rounded px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                    active ? 'text-panel' : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {active ? (
-                    <motion.span
-                      layoutId="ml-flow-tab-pill"
-                      transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 34 }}
-                      className="absolute inset-0 rounded bg-stage"
-                    />
-                  ) : null}
-                  <span className="relative z-10 inline-flex items-center gap-2">
-                    <span>{flow.label}</span>
-                    <code className="font-data text-xs opacity-75">{flow.endpoint}</code>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* View mode toggle: Diagrama dinámico vs Fases */}
-          <div
-            role="group"
-            aria-label="Modo de visualización"
-            className="inline-flex rounded-md border border-rule bg-surface p-0.5 text-xs"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('diagrama')}
-              aria-pressed={viewMode === 'diagrama'}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-medium transition-colors ${
-                viewMode === 'diagrama' ? 'bg-panel text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Diagrama</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('fases')}
-              aria-pressed={viewMode === 'fases'}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-medium transition-colors ${
-                viewMode === 'fases' ? 'bg-panel text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Fases</span>
-            </button>
-          </div>
+        <div
+          role="tablist"
+          aria-label="Flujo del módulo Machine Learning"
+          className="inline-flex rounded-md border border-rule bg-surface p-0.5"
+        >
+          {(Object.keys(ML_FLOWS) as MLFlowId[]).map((id) => {
+            const flow = ML_FLOWS[id]
+            const active = flowId === id
+            return (
+              <button
+                key={id}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => switchFlow(id)}
+                className={`relative rounded px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                  active ? 'text-panel' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="ml-flow-tab-pill"
+                    transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded bg-stage"
+                  />
+                ) : null}
+                <span className="relative z-10 inline-flex items-center gap-2">
+                  <span>{flow.label}</span>
+                  <code className="font-data text-xs opacity-75">{flow.endpoint}</code>
+                </span>
+              </button>
+            )
+          })}
         </div>
 
         {/* Stepper controls */}
@@ -238,146 +212,35 @@ export function ModelsFlowPage() {
         </div>
       </div>
 
-      {/* Mode 1: Side-by-side split on desktop (diagram left + resizable panel right up to 75%) */}
-      {viewMode === 'diagrama' ? (
-        <div ref={splitContainerRef} className="relative flex flex-col gap-4 lg:flex-row lg:items-start">
-          <div className="min-w-0 flex-1">
-            <FlowDiagramCanvas
-              flowId={flowId}
-              nodes={activeFlow.nodes}
-              selectedIndex={selectedIndex}
-              onSelectNode={(id) => selectNodeManually(id, true)}
-              reducedMotion={Boolean(prefersReduced)}
-            />
-          </div>
-
-          <AnimatePresence>
-            {drawerOpen ? (
-              <NodeFloatingDrawer
-                node={selectedNode}
-                stepIndex={selectedIndex}
-                totalSteps={activeFlow.nodes.length}
-                containerRef={splitContainerRef}
-                onPrev={goPrev}
-                onNext={goNext}
-                onClose={() => setDrawerOpen(false)}
-                reducedMotion={Boolean(prefersReduced)}
-              />
-            ) : null}
-          </AnimatePresence>
-        </div>
-      ) : (
-        /* Mode 2: Grouped vertical phases (left) + sticky inspector (right) */
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,1fr)]">
-          <AnimatePresence mode="wait">
-            <motion.section
-              key={flowId}
-              aria-label="Diagrama de flujo por fases"
-              initial={prefersReduced ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
-              transition={transitionFast}
-              className="flex flex-col gap-3"
-            >
-              {/* Phase 1 */}
-              <div className="rounded-lg border border-rule bg-panel p-3.5">
-                <div className="mb-2.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-display font-semibold text-ink">
-                    {flowId === 'entrenamiento'
-                      ? 'Fase 1 · Preparación y partición (una sola vez)'
-                      : 'Fase 1 · Recepción y resolución de perfil'}
-                  </span>
-                  <span className="font-data text-ink-muted">
-                    {flowId === 'entrenamiento' ? 'routes.py -> datos.py' : 'routes.py'}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  {phase1Nodes.map((node, index) => (
-                    <div key={node.id} className="flex flex-col">
-                      <FlowNodeRow
-                        node={node}
-                        selected={selectedNode.id === node.id}
-                        onSelect={() => selectNodeManually(node.id)}
-                        reducedMotion={Boolean(prefersReduced)}
-                      />
-                      {index < phase1Nodes.length - 1 ? <StepConnector /> : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <StepConnector />
-
-              {/* Phase 2 */}
-              <div
-                className={`rounded-lg border p-3.5 ${
-                  flowId === 'entrenamiento'
-                    ? 'border-dashed border-ink/35 bg-surface/70'
-                    : 'border-rule bg-panel'
-                }`}
-              >
-                <div className="mb-2.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-display font-semibold text-ink">
-                    {flowId === 'entrenamiento' ? (
-                      <>
-                        <Repeat className="h-3.5 w-3.5 text-signal" aria-hidden="true" />
-                        <span>Fase 2 · Ciclo por algoritmo</span>
-                      </>
-                    ) : (
-                      <span>Fase 2 · Deserialización e inferencia</span>
-                    )}
-                  </span>
-                  <code className="font-data text-ink-muted">
-                    {flowId === 'entrenamiento'
-                      ? 'for alg in solicitud.algoritmos'
-                      : 'entrenamiento.py -> serializacion.py'}
-                  </code>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  {phase2Nodes.map((node, index) => (
-                    <div key={node.id} className="flex flex-col">
-                      <FlowNodeRow
-                        node={node}
-                        selected={selectedNode.id === node.id}
-                        onSelect={() => selectNodeManually(node.id)}
-                        reducedMotion={Boolean(prefersReduced)}
-                      />
-                      {index < phase2Nodes.length - 1 ? <StepConnector /> : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Phase 3: terminal persistence strip for training */}
-              {flowId === 'entrenamiento' ? (
-                <>
-                  <StepConnector />
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-rule bg-panel px-3.5 py-2.5 text-xs">
-                    <span className="inline-flex items-center gap-2 font-medium text-ink">
-                      <HardDrive className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                      <span>Fase 3 · Persistencia y respuesta</span>
-                    </span>
-                    <code className="font-data text-ink-muted">
-                      repositorio.guardar_ejecucion_ml() -&gt; RespuestaEntrenamientoML
-                    </code>
-                  </div>
-                </>
-              ) : null}
-            </motion.section>
-          </AnimatePresence>
-
-          <NodeInspectorCard
-            node={selectedNode}
-            nextNode={nextNode}
-            onSelectNext={nextNode ? () => selectNodeManually(nextNode.id) : undefined}
-            layout="side"
+      {/* Side-by-side split on desktop: diagram left + resizable panel right up to 75% */}
+      <div ref={splitContainerRef} className="relative flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
+          <FlowDiagramCanvas
+            flowId={flowId}
+            nodes={activeFlow.nodes}
+            selectedIndex={selectedIndex}
+            onSelectNode={selectNodeManually}
             reducedMotion={Boolean(prefersReduced)}
           />
         </div>
-      )}
 
-      {/* At-a-glance backend files directory with direct GitHub links */}
+        <AnimatePresence>
+          {drawerOpen ? (
+            <NodeFloatingDrawer
+              node={selectedNode}
+              stepIndex={selectedIndex}
+              totalSteps={activeFlow.nodes.length}
+              containerRef={splitContainerRef}
+              onPrev={goPrev}
+              onNext={goNext}
+              onClose={() => setDrawerOpen(false)}
+              reducedMotion={Boolean(prefersReduced)}
+            />
+          ) : null}
+        </AnimatePresence>
+      </div>
+
+      {/* At-a-glance backend files directory with direct line-accurate GitHub links */}
       <section aria-label="Mapa de archivos del módulo ML" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {MODULE_SUMMARY_ORDER.map((mod) => {
           const meta = MODULE_META[mod]
@@ -391,7 +254,7 @@ export function ModelsFlowPage() {
                 type="button"
                 disabled={!firstNodeInFlow}
                 onClick={() => {
-                  if (firstNodeInFlow) selectNodeManually(firstNodeInFlow.id, true)
+                  if (firstNodeInFlow) selectNodeManually(firstNodeInFlow.id)
                 }}
                 className="min-w-0 flex-1 text-left disabled:cursor-default disabled:opacity-55"
               >
@@ -505,32 +368,6 @@ export function ModelsFlowPage() {
       ) : null}
     </div>
   )
-}
-
-const DRAWER_WIDTH_STORAGE_KEY = 'kinet-ml-flow-drawer-width'
-const DRAWER_MIN_WIDTH = 380
-const DRAWER_DEFAULT_WIDTH = 440
-
-function readSavedDrawerWidth(): number {
-  if (typeof window === 'undefined') return DRAWER_DEFAULT_WIDTH
-  const maxWidth = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
-  try {
-    const raw = window.localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY)
-    if (!raw) return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
-    const parsed = Number(raw)
-    if (!Number.isFinite(parsed)) return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
-    return Math.min(maxWidth, Math.max(DRAWER_MIN_WIDTH, Math.round(parsed)))
-  } catch {
-    return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
-  }
-}
-
-function saveDrawerWidth(width: number): void {
-  try {
-    window.localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(Math.round(width)))
-  } catch {
-    // Ignore storage quota or private-mode errors
-  }
 }
 
 function NodeFloatingDrawer({
@@ -651,7 +488,7 @@ function NodeFloatingDrawer({
           isResizing ? 'select-none' : ''
         }`}
       >
-        {/* Left resize handle (desktop only, up to 75% viewport width) */}
+        {/* Left resize handle (desktop only, up to 75% container width) */}
         {isDesktop ? (
           <div
             role="separator"
@@ -687,9 +524,7 @@ function NodeFloatingDrawer({
                   </span>
                 ) : null}
                 {isDesktop ? (
-                  <span className="font-data text-[11px] text-panel/55">
-                    {drawerWidth}px
-                  </span>
+                  <span className="font-data text-[11px] text-panel/55">{effectiveWidth}px</span>
                 ) : null}
               </div>
               <h2 className="mt-2 truncate font-display text-lg font-semibold text-panel">{node.fnName}</h2>
@@ -772,7 +607,6 @@ function NodeFloatingDrawer({
               {/* Wide mode (>= 640px): shows transformation flow + rules/signature simultaneously */}
               {isWide ? (
                 <div className="flex flex-col gap-5">
-                  {/* Horizontal pipeline when ultra-wide (>= 880px), vertical stack otherwise */}
                   <div
                     className={
                       isUltraWide
@@ -810,7 +644,6 @@ function NodeFloatingDrawer({
                     </div>
                   </div>
 
-                  {/* Signature + Rules side by side in wide mode */}
                   <div className="grid grid-cols-1 gap-4 border-t border-rule pt-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                     <div>
                       <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
@@ -925,267 +758,5 @@ function NodeFloatingDrawer({
         </div>
       </motion.aside>
     </>
-  )
-}
-
-function NodeInspectorCard({
-  node,
-  nextNode,
-  onSelectNext,
-  layout,
-  reducedMotion,
-}: {
-  node: FlowNodeSpec
-  nextNode: FlowNodeSpec | null
-  onSelectNext?: () => void
-  layout: 'side' | 'wide'
-  reducedMotion: boolean
-}) {
-  const [showSignature, setShowSignature] = useState(false)
-  const meta = MODULE_META[node.module]
-  const isWide = layout === 'wide'
-  const ease = 'easeOut' as const
-
-  return (
-    <aside
-      aria-label="Transformación del paso seleccionado"
-      className={`overflow-hidden rounded-lg border border-rule bg-panel ${layout === 'side' ? 'lg:sticky lg:top-16' : ''}`}
-    >
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={node.id}
-          initial={reducedMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reducedMotion ? undefined : { opacity: 0 }}
-          transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease }}
-          className="flex flex-col"
-        >
-          {/* Compact header bar: step + function + file + signature toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-surface/60 px-4 py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <span className="font-data inline-flex h-6 min-w-6 items-center justify-center rounded bg-stage px-1.5 text-xs font-semibold text-panel">
-                {String(node.step).padStart(2, '0')}
-              </span>
-              <h1 className="font-display text-base font-semibold text-ink">{node.fnName}</h1>
-              <a
-                href={githubFileUrl(node.filePath, node.line)}
-                target="_blank"
-                rel="noreferrer"
-                title={`Abrir en GitHub en la línea ${node.line}`}
-                className="inline-flex items-center gap-1.5 rounded border border-rule bg-panel px-2 py-0.5 font-data text-xs text-ink-muted transition-colors hover:border-signal hover:text-ink"
-              >
-                <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} aria-hidden="true" />
-                <span>
-                  {node.filePath}:{node.line}
-                </span>
-                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-              </a>
-              {node.antiLeakage ? (
-                <span className="inline-flex items-center gap-1 rounded border border-data-teal/40 bg-data-teal/10 px-2 py-0.5 font-data text-xs font-medium text-data-teal">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  Anti-fuga
-                </span>
-              ) : null}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowSignature((v) => !v)}
-              aria-expanded={showSignature}
-              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-data text-xs transition-colors ${
-                showSignature
-                  ? 'border-ink bg-stage text-panel'
-                  : 'border-rule bg-panel text-ink-muted hover:bg-tray hover:text-ink'
-              }`}
-            >
-              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{showSignature ? 'Ocultar firma' : 'Ver firma'}</span>
-            </button>
-          </div>
-
-          {/* Expandable signature drawer */}
-          <AnimatePresence initial={false}>
-            {showSignature ? (
-              <motion.div
-                initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={reducedMotion ? undefined : { height: 0, opacity: 0 }}
-                transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease }}
-                className="overflow-hidden border-b border-rule bg-stage px-4"
-              >
-                <code className="block overflow-x-auto py-2.5 font-data text-xs leading-relaxed text-panel">
-                  {node.signature}
-                </code>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-
-          {/* Visual 3-stage transformation: Entrada -> Proceso y reglas -> Salida */}
-          <div
-            className={
-              isWide
-                ? 'grid grid-cols-1 items-stretch gap-3 p-4 lg:grid-cols-[minmax(0,0.85fr)_auto_minmax(0,1.35fr)_auto_minmax(0,0.85fr)]'
-                : 'flex flex-col gap-3 p-4'
-            }
-          >
-            {/* Stage 1: Entrada */}
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, delay: 0.02, ease }}
-              className="flex flex-col justify-between rounded-md border border-rule bg-surface p-3.5"
-            >
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-                  <ArrowRightToLine className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-                  <span>Entrada</span>
-                </div>
-                <p className="font-data text-xs leading-relaxed text-ink">{node.input}</p>
-              </div>
-              <div className="mt-3 border-t border-rule/70 pt-2 font-data text-[11px] text-ink-muted">
-                {meta.role}
-              </div>
-            </motion.div>
-
-            {/* Connector 1 */}
-            <div className="flex items-center justify-center text-ink-muted/60" aria-hidden="true">
-              {isWide ? (
-                <ArrowRight className="hidden h-4 w-4 lg:block" />
-              ) : null}
-              <ArrowDown className={isWide ? 'h-4 w-4 lg:hidden' : 'h-4 w-4'} />
-            </div>
-
-            {/* Stage 2: Proceso y reglas */}
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, delay: 0.06, ease }}
-              className={`flex flex-col gap-3 rounded-md border border-l-4 border-rule bg-panel p-3.5 ${meta.accentClass}`}
-            >
-              <p className="text-sm font-medium leading-relaxed text-ink">{node.summary}</p>
-              <ul className="space-y-1.5 border-t border-rule/80 pt-2.5 text-xs leading-relaxed text-ink-muted">
-                {node.rules.map((rule, idx) => (
-                  <li key={rule} className="flex items-start gap-2">
-                    <span className="font-data mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-surface text-[10px] font-semibold text-ink">
-                      {idx + 1}
-                    </span>
-                    <span className="text-ink">{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-
-            {/* Connector 2 */}
-            <div className="flex items-center justify-center text-signal/80" aria-hidden="true">
-              {isWide ? (
-                <ArrowRight className="hidden h-4 w-4 lg:block" />
-              ) : null}
-              <ArrowDown className={isWide ? 'h-4 w-4 lg:hidden' : 'h-4 w-4'} />
-            </div>
-
-            {/* Stage 3: Salida */}
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, delay: 0.1, ease }}
-              className="flex flex-col justify-between rounded-md border border-rule bg-surface p-3.5"
-            >
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-data-teal">
-                  <ArrowRightFromLine className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Salida</span>
-                </div>
-                <p className="font-data text-xs leading-relaxed text-ink">{node.output}</p>
-              </div>
-
-              {nextNode && onSelectNext ? (
-                <button
-                  type="button"
-                  onClick={onSelectNext}
-                  className="mt-3 inline-flex items-center justify-between gap-2 rounded border border-rule bg-panel px-2.5 py-1.5 text-left font-data text-[11px] font-medium text-ink transition-colors hover:border-signal hover:text-signal"
-                >
-                  <span className="truncate">Siguiente: {nextNode.fnName}</span>
-                  <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                </button>
-              ) : (
-                <div className="mt-3 border-t border-rule/70 pt-2 font-data text-[11px] text-ink-muted">
-                  Fin del flujo actual
-                </div>
-              )}
-            </motion.div>
-          </div>
-        </motion.div>
-      </AnimatePresence>
-    </aside>
-  )
-}
-
-function StepConnector() {
-  return (
-    <div className="flex items-center justify-center py-0.5 text-ink-muted/55" aria-hidden="true">
-      <ArrowDown className="h-3.5 w-3.5" />
-    </div>
-  )
-}
-
-interface FlowNodeRowProps {
-  node: FlowNodeSpec
-  selected: boolean
-  onSelect: () => void
-  reducedMotion: boolean
-}
-
-function FlowNodeRow({ node, selected, onSelect, reducedMotion }: FlowNodeRowProps) {
-  const meta = MODULE_META[node.module]
-
-  return (
-    <motion.button
-      type="button"
-      onClick={onSelect}
-      whileTap={reducedMotion ? undefined : { scale: 0.995 }}
-      className={`flex w-full items-center justify-between gap-3 rounded-md border border-l-4 px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal ${
-        meta.accentClass
-      } ${
-        selected
-          ? 'border-ink bg-stage text-panel'
-          : 'border-rule bg-surface text-ink hover:bg-tray'
-      }`}
-    >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          className={`font-data flex h-5 w-5 shrink-0 items-center justify-center rounded text-xs font-semibold ${
-            selected ? 'bg-panel/15 text-panel' : 'bg-panel text-ink-muted'
-          }`}
-        >
-          {node.step}
-        </span>
-        <ModuleIcon
-          module={node.module}
-          className={`h-4 w-4 shrink-0 ${selected ? 'text-panel' : 'text-ink-muted'}`}
-        />
-        <div className="min-w-0">
-          <div className="truncate font-data text-sm font-medium">{node.fnName}</div>
-          <div className={`truncate text-xs ${selected ? 'text-panel/75' : 'text-ink-muted'}`}>
-            {node.shortDesc}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        {node.antiLeakage ? (
-          <span
-            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-data text-[11px] font-medium ${
-              selected ? 'bg-data-teal/25 text-panel' : 'bg-data-teal/12 text-data-teal'
-            }`}
-          >
-            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            Anti-fuga
-          </span>
-        ) : null}
-        <span className={`font-data text-xs ${selected ? 'text-panel/80' : 'text-ink-muted'}`}>
-          {node.module}
-        </span>
-      </div>
-    </motion.button>
   )
 }
