@@ -28,6 +28,7 @@ const ModelsLayout = lazy(() => loadModelsPage().then((m) => ({ default: m.Model
 const ModelsTrainingPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsTrainingPage })))
 const ModelsEvaluationPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsEvaluationPage })))
 const ModelsPredictionPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsPredictionPage })))
+const ModelsFlowPage = lazy(() => loadModelsPage().then((m) => ({ default: m.ModelsFlowPage })))
 const NotFoundPage = lazy(() => import('@/pages/not-found').then((m) => ({ default: m.NotFoundPage })))
 
 const MODULE_CHUNK_LOADERS: Record<LabModuleKey, () => Promise<unknown>> = {
@@ -105,6 +106,7 @@ function WorkspaceLayout() {
     else if (path.startsWith('/modelos/evaluacion')) title = 'Evaluación de modelos | Kinet'
     else if (path.startsWith('/modelos/prediccion')) title = 'Predicción individual | Kinet'
     else if (path.startsWith('/modelos')) title = 'Entrenamiento de modelos | Kinet'
+    else if (path.startsWith('/ml/flujo')) title = 'Flujo técnico ML | Kinet'
     document.title = title
   }, [location.pathname])
 
@@ -383,6 +385,7 @@ function AppRoutes() {
           <Route path="evaluacion" element={<ModelsEvaluationPage />} />
           <Route path="prediccion" element={<ModelsPredictionPage />} />
         </Route>
+        <Route path="ml/flujo" element={<ModelsFlowPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

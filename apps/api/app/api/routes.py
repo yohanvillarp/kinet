@@ -302,12 +302,49 @@ def crear_router(repositorio: RepositorioSQLite) -> APIRouter:
         return dataset.model_dump()
 
     # --- Machine Learning ---
+    def _resolver_entrada_prediccion(
+        solicitud: SolicitudPrediccionML,
+        registro_modelo: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Recibe solicitud de inferencia y registro del modelo; devuelve el dict de variables de entrada.
+
+        Prioriza consumidor_id (inyectando expuesto_publicidad si aplica) sobre perfil manual.
+        """
+        # Rama 1: inferencia sobre un consumidor existente en la población del modelo.
+        if solicitud.consumidor_id:
+            poblacion = repositorio.obtener_poblacion(registro_modelo["poblacion_id"])
+            if not poblacion:
+                raise HTTPException(status_code=404, detail="No se encontró la población asociada al modelo.")
+            consumidor = next((c for c in poblacion.consumidores if c.id == solicitud.consumidor_id), None)
+            if not consumidor:
+                raise HTTPException(status_code=404, detail="No se encontró el consumidor en la población.")
+
+            valores = consumidor.model_dump()
+            if registro_modelo["escenario_id"]:
+                escenario = repositorio.obtener_escenario(registro_modelo["escenario_id"])
+                if escenario:
+                    res = next((o for o in escenario.resultados if o.consumidor_id == consumidor.id), None)
+                    valores["expuesto_publicidad"] = "si" if (res and res.expuesto_publicidad) else "no"
+            return valores
+
+        # Rama 2: inferencia sobre un perfil manual proporcionado por el usuario.
+        if solicitud.perfil:
+            return dict(solicitud.perfil)
+
+        raise HTTPException(
+            status_code=422,
+            detail="Debes proporcionar un consumidor_id existente o un perfil manual.",
+        )
+
     @router.get("/ml/modelos")
     def listar_modelos_entrenados() -> list[dict[str, Any]]:
+        """Devuelve el historial de ejecuciones ML persistidas (sin el binario del modelo)."""
         return repositorio.listar_ejecuciones_ml()
 
     @router.post("/ml/entrenar", response_model=RespuestaEntrenamientoML)
     def entrenar_modelos_ml(solicitud: SolicitudEntrenamientoML) -> RespuestaEntrenamientoML:
+        """Valida población/escenario, entrena los algoritmos solicitados y persiste métricas y binarios."""
+        # Paso 1: cargar población y escenario requerido por el estudio.
         poblacion = repositorio.obtener_poblacion(solicitud.poblacion_id)
         if not poblacion:
             raise HTTPException(status_code=404, detail="No se encontró la población seleccionada.")
@@ -316,14 +353,16 @@ def crear_router(repositorio: RepositorioSQLite) -> APIRouter:
         if solicitud.estudio == "compra_binaria" and not escenario:
             raise HTTPException(
                 status_code=422,
-                detail="El Estudio A (decisión de compra) requiere seleccionar un escenario simulado.",
+                detail="El estudio de decisión de compra requiere seleccionar un escenario simulado.",
             )
 
+        # Paso 2: ejecutar entrenamiento y evaluación comparativa.
         try:
             entrenados = entrenar_modelos(solicitud, poblacion, escenario)
         except ValueError as err:
             raise HTTPException(status_code=422, detail=str(err)) from err
 
+        # Paso 3: persistir cada modelo entrenado y devolver resumen.
         lista_metricas = []
         for metricas, binario in entrenados:
             repositorio.guardar_ejecucion_ml(
@@ -346,33 +385,17 @@ def crear_router(repositorio: RepositorioSQLite) -> APIRouter:
 
     @router.post("/ml/predecir", response_model=RespuestaPrediccionML)
     def realizar_prediccion_individual(solicitud: SolicitudPrediccionML) -> RespuestaPrediccionML:
+        """Recupera un modelo persistido, resuelve el perfil de entrada y devuelve clase y probabilidades."""
+        # Paso 1: recuperar modelo entrenado y resolver variables de entrada.
         registro = repositorio.obtener_ejecucion_ml(solicitud.modelo_id)
         if not registro:
             raise HTTPException(status_code=404, detail="No se encontró el modelo entrenado solicitado.")
 
-        valores_entrada: dict[str, Any] = {}
-        if solicitud.consumidor_id:
-            poblacion = repositorio.obtener_poblacion(registro["poblacion_id"])
-            if not poblacion:
-                raise HTTPException(status_code=404, detail="No se encontró la población asociada al modelo.")
-            consumidor = next((c for c in poblacion.consumidores if c.id == solicitud.consumidor_id), None)
-            if not consumidor:
-                raise HTTPException(status_code=404, detail="No se encontró el consumidor en la población.")
-            valores_entrada = consumidor.model_dump()
-            if registro["escenario_id"]:
-                escenario = repositorio.obtener_escenario(registro["escenario_id"])
-                if escenario:
-                    res = next((o for o in escenario.resultados if o.consumidor_id == consumidor.id), None)
-                    valores_entrada["expuesto_publicidad"] = "si" if (res and res.expuesto_publicidad) else "no"
-        elif solicitud.perfil:
-            valores_entrada = dict(solicitud.perfil)
-        else:
-            raise HTTPException(
-                status_code=422,
-                detail="Debes proporcionar un consumidor_id existente o un perfil manual.",
-            )
+        valores_entrada = _resolver_entrada_prediccion(solicitud, registro)
 
-        clase, probabilidades, variables_usadas = predecir_individual(registro["modelo_blob"] if "modelo_blob" in registro else registro["modelo_binario"], valores_entrada)
+        # Paso 2: ejecutar inferencia con el pipeline serializado.
+        modelo_binario = registro.get("modelo_blob") or registro["modelo_binario"]
+        clase, probabilidades, variables_usadas = predecir_individual(modelo_binario, valores_entrada)
         algoritmo = registro["algoritmo"]
 
         return RespuestaPrediccionML(

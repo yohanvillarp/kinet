@@ -256,4 +256,31 @@ def test_edicion_consumidor_y_preservacion_historica(tmp_path: Path) -> None:
         assert client.get(f"/api/escenarios/{demo['escenario_experimento_id']}").status_code == 404
 
 
+def test_equivalencia_metricas_manuales_con_sklearn() -> None:
+    from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
+
+    from app.services.ml.metricas import evaluar_predicciones
+
+    etiquetas = ["casual", "formal", "running"]
+    y_real = ["casual", "casual", "formal", "running", "running", "running", "formal", "casual"]
+    y_pred = ["casual", "running", "formal", "running", "casual", "running", "formal", "casual"]
+
+    resumen = evaluar_predicciones(y_real=y_real, y_pred=y_pred, etiquetas=etiquetas)
+
+    assert resumen.matriz_confusion == confusion_matrix(y_real, y_pred, labels=etiquetas).tolist()
+    assert resumen.accuracy == round(float(accuracy_score(y_real, y_pred)), 4)
+    assert resumen.precision_ponderada == round(
+        float(precision_score(y_real, y_pred, average="weighted", zero_division=0)), 4
+    )
+    assert resumen.recall_ponderado == round(
+        float(recall_score(y_real, y_pred, average="weighted", zero_division=0)), 4
+    )
+    assert resumen.f1_ponderado == round(
+        float(f1_score(y_real, y_pred, average="weighted", zero_division=0)), 4
+    )
+    assert resumen.f1_macro == round(
+        float(f1_score(y_real, y_pred, average="macro", zero_division=0)), 4
+    )
+
+
 
