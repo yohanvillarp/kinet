@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Pause, Play, Repeat, ShieldCheck } from 'lucide-react'
+import { Repeat } from 'lucide-react'
 import { MODULE_META, type FlowNodeSpec, type MLFlowId } from '../model/mlFlowData'
 
 interface FlowDiagramCanvasProps {
@@ -7,8 +7,6 @@ interface FlowDiagramCanvasProps {
   nodes: FlowNodeSpec[]
   selectedIndex: number
   onSelectNode: (id: string) => void
-  isPlaying: boolean
-  onTogglePlay: () => void
   reducedMotion: boolean
 }
 
@@ -75,8 +73,6 @@ export function FlowDiagramCanvas({
   nodes,
   selectedIndex,
   onSelectNode,
-  isPlaying,
-  onTogglePlay,
   reducedMotion,
 }: FlowDiagramCanvasProps) {
   const isTraining = flowId === 'entrenamiento'
@@ -104,49 +100,8 @@ export function FlowDiagramCanvas({
   return (
     <section
       aria-label="Diagrama de flujo interactivo"
-      className="rounded-lg border border-rule bg-panel p-4"
+      className="rounded-lg border border-rule bg-panel p-3"
     >
-      {/* Diagram toolbar */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="font-display font-semibold text-ink">
-            {isTraining ? 'Flujo de entrenamiento comparativo' : 'Flujo de inferencia individual'}
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-ink-muted">
-            <span className="h-2 w-2 rounded-full bg-signal" aria-hidden="true" />
-            <span>Camino activo</span>
-          </span>
-          {isTraining ? (
-            <span className="inline-flex items-center gap-1 text-data-teal">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Anti-fuga</span>
-            </span>
-          ) : null}
-        </div>
-
-        <button
-          type="button"
-          onClick={onTogglePlay}
-          className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition-colors ${
-            isPlaying
-              ? 'border-signal bg-signal text-panel'
-              : 'border-rule bg-surface text-ink hover:bg-tray'
-          }`}
-        >
-          {isPlaying ? (
-            <>
-              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Pausar recorrido</span>
-            </>
-          ) : (
-            <>
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Reproducir flujo</span>
-            </>
-          )}
-        </button>
-      </div>
-
       {/* Responsive scrollable flowchart viewport */}
       <div
         className="overflow-x-auto rounded-md border border-rule bg-surface p-2"

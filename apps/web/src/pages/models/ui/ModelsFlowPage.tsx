@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   ArrowDown,
@@ -27,7 +27,6 @@ import {
   X,
 } from 'lucide-react'
 import {
-  GITHUB_REPO_URL,
   ML_ALGORITHMS,
   ML_FLOWS,
   ML_STUDIES,
@@ -49,14 +48,6 @@ const MODULE_SUMMARY_ORDER: BackendModuleName[] = [
   'metricas.py',
   'serializacion.py',
 ]
-
-function GitHubIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
-    </svg>
-  )
-}
 
 function ModuleIcon({ module, className }: { module: BackendModuleName; className?: string }) {
   switch (module) {
@@ -80,8 +71,8 @@ export function ModelsFlowPage() {
   const [flowId, setFlowId] = useState<MLFlowId>('entrenamiento')
   const [viewMode, setViewMode] = useState<ViewMode>('diagrama')
   const [selectedNodeId, setSelectedNodeId] = useState<string>(ML_FLOWS.entrenamiento.nodes[0].id)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [isPlaying, setIsPlaying] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(true)
+  const splitContainerRef = useRef<HTMLDivElement | null>(null)
 
   const activeFlow = ML_FLOWS[flowId]
 
@@ -93,20 +84,7 @@ export function ModelsFlowPage() {
   const selectedNode = activeFlow.nodes[selectedIndex]
   const nextNode = selectedIndex < activeFlow.nodes.length - 1 ? activeFlow.nodes[selectedIndex + 1] : null
 
-  // Auto-advance playback for dynamic diagram mode
-  useEffect(() => {
-    if (!isPlaying) return
-    const timer = window.setInterval(() => {
-      setSelectedNodeId((prevId) => {
-        const idx = activeFlow.nodes.findIndex((n) => n.id === prevId)
-        const nextIdx = idx >= 0 && idx < activeFlow.nodes.length - 1 ? idx + 1 : 0
-        return activeFlow.nodes[nextIdx].id
-      })
-    }, 2200)
-    return () => window.clearInterval(timer)
-  }, [isPlaying, activeFlow.nodes])
-
-  // Keyboard navigation: ArrowLeft / ArrowRight + Escape to close floating drawer
+  // Keyboard navigation: ArrowLeft / ArrowRight + Escape to close right panel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
@@ -118,10 +96,8 @@ export function ModelsFlowPage() {
         return
       }
       if (e.key === 'ArrowRight' && selectedIndex < activeFlow.nodes.length - 1) {
-        setIsPlaying(false)
         setSelectedNodeId(activeFlow.nodes[selectedIndex + 1].id)
       } else if (e.key === 'ArrowLeft' && selectedIndex > 0) {
-        setIsPlaying(false)
         setSelectedNodeId(activeFlow.nodes[selectedIndex - 1].id)
       }
     }
@@ -130,14 +106,11 @@ export function ModelsFlowPage() {
   }, [activeFlow.nodes, selectedIndex, drawerOpen])
 
   const switchFlow = (nextFlow: MLFlowId) => {
-    setIsPlaying(false)
-    setDrawerOpen(false)
     setFlowId(nextFlow)
     setSelectedNodeId(ML_FLOWS[nextFlow].nodes[0].id)
   }
 
   const selectNodeManually = (id: string, openDrawer = true) => {
-    setIsPlaying(false)
     setSelectedNodeId(id)
     if (openDrawer && viewMode === 'diagrama') {
       setDrawerOpen(true)
@@ -145,12 +118,10 @@ export function ModelsFlowPage() {
   }
 
   const goPrev = () => {
-    setIsPlaying(false)
     if (selectedIndex > 0) setSelectedNodeId(activeFlow.nodes[selectedIndex - 1].id)
   }
 
   const goNext = () => {
-    setIsPlaying(false)
     if (selectedIndex < activeFlow.nodes.length - 1) setSelectedNodeId(activeFlow.nodes[selectedIndex + 1].id)
   }
 
@@ -225,10 +196,7 @@ export function ModelsFlowPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setIsPlaying(false)
-                setViewMode('fases')
-              }}
+              onClick={() => setViewMode('fases')}
               aria-pressed={viewMode === 'fases'}
               className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 font-medium transition-colors ${
                 viewMode === 'fases' ? 'bg-panel text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
@@ -240,7 +208,7 @@ export function ModelsFlowPage() {
           </div>
         </div>
 
-        {/* Stepper controls + direct GitHub repository link */}
+        {/* Stepper controls */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-data text-xs text-ink-muted">
             Paso {selectedIndex + 1} / {activeFlow.nodes.length}
@@ -267,38 +235,21 @@ export function ModelsFlowPage() {
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
-
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-panel px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink hover:bg-tray"
-          >
-            <GitHubIcon className="h-3.5 w-3.5" />
-            <span>GitHub</span>
-            <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden="true" />
-          </a>
         </div>
       </div>
 
-      {/* Mode 1: Dynamic visual flowchart full-width + floating right slide-over drawer */}
+      {/* Mode 1: Side-by-side split on desktop (diagram left + resizable panel right up to 75%) */}
       {viewMode === 'diagrama' ? (
-        <div className="relative flex flex-col gap-4">
-          <FlowDiagramCanvas
-            flowId={flowId}
-            nodes={activeFlow.nodes}
-            selectedIndex={selectedIndex}
-            onSelectNode={(id) => selectNodeManually(id, true)}
-            isPlaying={isPlaying}
-            onTogglePlay={() => {
-              setIsPlaying((v) => {
-                const next = !v
-                if (next) setDrawerOpen(true)
-                return next
-              })
-            }}
-            reducedMotion={Boolean(prefersReduced)}
-          />
+        <div ref={splitContainerRef} className="relative flex flex-col gap-4 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1">
+            <FlowDiagramCanvas
+              flowId={flowId}
+              nodes={activeFlow.nodes}
+              selectedIndex={selectedIndex}
+              onSelectNode={(id) => selectNodeManually(id, true)}
+              reducedMotion={Boolean(prefersReduced)}
+            />
+          </div>
 
           <AnimatePresence>
             {drawerOpen ? (
@@ -306,6 +257,7 @@ export function ModelsFlowPage() {
                 node={selectedNode}
                 stepIndex={selectedIndex}
                 totalSteps={activeFlow.nodes.length}
+                containerRef={splitContainerRef}
                 onPrev={goPrev}
                 onNext={goNext}
                 onClose={() => setDrawerOpen(false)}
@@ -450,13 +402,14 @@ export function ModelsFlowPage() {
                 <p className="mt-1 text-ink-muted">{meta.role}</p>
               </button>
               <a
-                href={githubFileUrl(meta.path)}
+                href={githubFileUrl(meta.path, firstNodeInFlow?.line)}
                 target="_blank"
                 rel="noreferrer"
-                title={`Abrir ${mod} en GitHub`}
+                title={`Abrir ${mod}${firstNodeInFlow ? `:${firstNodeInFlow.line}` : ''} en GitHub`}
                 aria-label={`Abrir ${mod} en GitHub`}
-                className="rounded p-1 text-ink-muted transition-colors hover:bg-tray hover:text-ink"
+                className="inline-flex items-center gap-1 rounded border border-transparent px-1.5 py-1 font-data text-[11px] text-ink-muted transition-colors hover:border-rule hover:bg-tray hover:text-ink"
               >
+                {firstNodeInFlow ? <span>L{firstNodeInFlow.line}</span> : null}
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>
@@ -584,6 +537,7 @@ function NodeFloatingDrawer({
   node,
   stepIndex,
   totalSteps,
+  containerRef,
   onPrev,
   onNext,
   onClose,
@@ -592,6 +546,7 @@ function NodeFloatingDrawer({
   node: FlowNodeSpec
   stepIndex: number
   totalSteps: number
+  containerRef: React.RefObject<HTMLDivElement | null>
   onPrev: () => void
   onNext: () => void
   onClose: () => void
@@ -599,6 +554,9 @@ function NodeFloatingDrawer({
 }) {
   const [tab, setTab] = useState<'flujo' | 'reglas'>('flujo')
   const [drawerWidth, setDrawerWidth] = useState<number>(() => readSavedDrawerWidth())
+  const [maxWidthPx, setMaxWidthPx] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75)) : 960,
+  )
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   )
@@ -606,29 +564,36 @@ function NodeFloatingDrawer({
   const meta = MODULE_META[node.module]
   const ease = 'easeOut' as const
 
-  // Keep width clamped to [380px, 75vw] when viewport resizes
+  // Keep maxAllowedWidth and drawerWidth clamped to [380px, 75% of split container]
   useEffect(() => {
-    const onResize = () => {
+    const syncBounds = () => {
       const desktop = window.innerWidth >= 1024
       setIsDesktop(desktop)
+      const base = containerRef.current?.clientWidth || window.innerWidth
+      const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(base * 0.75))
+      setMaxWidthPx(maxW)
       if (desktop) {
-        const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
         setDrawerWidth((prev) => Math.min(maxW, Math.max(DRAWER_MIN_WIDTH, prev)))
       }
     }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+    syncBounds()
+    window.addEventListener('resize', syncBounds)
+    return () => window.removeEventListener('resize', syncBounds)
+  }, [containerRef])
 
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDesktop) return
     e.preventDefault()
     setIsResizing(true)
-    const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+    const rect = containerRef.current?.getBoundingClientRect()
+    const rightEdge = rect ? rect.right : window.innerWidth
+    const base = containerRef.current?.clientWidth || window.innerWidth
+    const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(base * 0.75))
+    setMaxWidthPx(maxW)
     let latestWidth = drawerWidth
 
     const onPointerMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(maxW, Math.max(DRAWER_MIN_WIDTH, Math.round(window.innerWidth - moveEvent.clientX)))
+      const next = Math.min(maxW, Math.max(DRAWER_MIN_WIDTH, Math.round(rightEdge - moveEvent.clientX)))
       latestWidth = next
       setDrawerWidth(next)
     }
@@ -645,41 +610,44 @@ function NodeFloatingDrawer({
   }
 
   const toggleExpandWidth = () => {
-    if (typeof window === 'undefined') return
-    const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+    const base = containerRef.current?.clientWidth || window.innerWidth
+    const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(base * 0.75))
+    setMaxWidthPx(maxW)
     const next = drawerWidth >= maxW - 40 ? Math.min(DRAWER_DEFAULT_WIDTH, maxW) : maxW
     setDrawerWidth(next)
     saveDrawerWidth(next)
   }
 
-  // Adaptive internal layout thresholds based on current drawer width
-  const isWide = isDesktop && drawerWidth >= 640
-  const isUltraWide = isDesktop && drawerWidth >= 880
-  const isExpandedMax =
-    typeof window !== 'undefined' && isDesktop && drawerWidth >= Math.floor(window.innerWidth * 0.75) - 40
+  // Adaptive internal layout thresholds based on current panel width
+  const effectiveWidth = Math.min(drawerWidth, maxWidthPx)
+  const isWide = isDesktop && effectiveWidth >= 640
+  const isUltraWide = isDesktop && effectiveWidth >= 880
+  const isExpandedMax = isDesktop && effectiveWidth >= maxWidthPx - 40
 
   return (
     <>
-      {/* Subtle backdrop */}
-      <motion.div
-        initial={reducedMotion ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={reducedMotion ? undefined : { opacity: 0 }}
-        transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
-        onClick={onClose}
-        aria-hidden="true"
-        className="fixed inset-0 z-40 bg-stage/25 backdrop-blur-[1px] lg:bg-stage/10 lg:backdrop-blur-none"
-      />
+      {/* Backdrop only on mobile overlay */}
+      {!isDesktop ? (
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reducedMotion ? undefined : { opacity: 0 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
+          onClick={onClose}
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-stage/25 backdrop-blur-[1px]"
+        />
+      ) : null}
 
       <motion.aside
         role="dialog"
         aria-label={`Detalle de ${node.fnName}`}
-        initial={reducedMotion ? false : { x: '100%' }}
-        animate={{ x: 0 }}
-        exit={reducedMotion ? undefined : { x: '100%' }}
-        transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 36 }}
-        style={isDesktop ? { width: `${drawerWidth}px`, maxWidth: '75vw' } : undefined}
-        className={`fixed top-14 right-0 bottom-0 z-50 flex w-full flex-col border-l border-ink/25 bg-panel shadow-2xl ${
+        initial={reducedMotion ? false : { x: 40, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={reducedMotion ? undefined : { x: 40, opacity: 0 }}
+        transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 36 }}
+        style={isDesktop ? { width: `${effectiveWidth}px` } : undefined}
+        className={`fixed top-14 right-0 bottom-0 z-50 flex w-full flex-col border-l border-ink/25 bg-panel shadow-2xl lg:sticky lg:top-16 lg:z-20 lg:bottom-auto lg:h-auto lg:max-h-[calc(100dvh-5rem)] lg:shrink-0 lg:rounded-lg lg:border lg:border-rule lg:shadow-sm ${
           isResizing ? 'select-none' : ''
         }`}
       >
@@ -726,13 +694,16 @@ function NodeFloatingDrawer({
               </div>
               <h2 className="mt-2 truncate font-display text-lg font-semibold text-panel">{node.fnName}</h2>
               <a
-                href={githubFileUrl(node.filePath)}
+                href={githubFileUrl(node.filePath, node.line)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-0.5 inline-flex max-w-full items-center gap-1.5 font-data text-xs text-panel/75 transition-colors hover:text-panel"
+                title={`Abrir en GitHub en la línea ${node.line}`}
+                className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded border border-panel/15 bg-panel/10 px-2 py-0.5 font-data text-xs text-panel/90 transition-colors hover:border-signal hover:bg-signal/20 hover:text-panel"
               >
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`} aria-hidden="true" />
-                <span className="truncate">{node.filePath}</span>
+                <span className="truncate">
+                  {node.filePath}:{node.line}
+                </span>
                 <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
             </div>
@@ -997,13 +968,16 @@ function NodeInspectorCard({
               </span>
               <h1 className="font-display text-base font-semibold text-ink">{node.fnName}</h1>
               <a
-                href={githubFileUrl(node.filePath)}
+                href={githubFileUrl(node.filePath, node.line)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-data text-xs text-ink-muted transition-colors hover:text-ink hover:underline"
+                title={`Abrir en GitHub en la línea ${node.line}`}
+                className="inline-flex items-center gap-1.5 rounded border border-rule bg-panel px-2 py-0.5 font-data text-xs text-ink-muted transition-colors hover:border-signal hover:text-ink"
               >
                 <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} aria-hidden="true" />
-                <span>{node.filePath}</span>
+                <span>
+                  {node.filePath}:{node.line}
+                </span>
                 <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
               {node.antiLeakage ? (

@@ -10,8 +10,9 @@ export type BackendModuleName =
 
 export const GITHUB_REPO_URL = 'https://github.com/yohanvillarp/kinet'
 
-export function githubFileUrl(filePath: string): string {
-  return `${GITHUB_REPO_URL}/blob/main/${filePath}`
+export function githubFileUrl(filePath: string, line?: number): string {
+  const base = `${GITHUB_REPO_URL}/blob/main/${filePath}`
+  return line ? `${base}#L${line}` : base
 }
 
 export interface FlowNodeSpec {
@@ -19,6 +20,7 @@ export interface FlowNodeSpec {
   step: number
   module: BackendModuleName
   filePath: string
+  line: number
   fnName: string
   shortDesc: string
   signature: string
@@ -112,6 +114,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 1,
         module: 'routes.py',
         filePath: 'apps/api/app/api/routes.py',
+        line: 345,
         fnName: 'entrenar_modelos_ml',
         shortDesc: 'Recibe petición y guarda modelos',
         signature: 'entrenar_modelos_ml(solicitud: SolicitudEntrenamientoML) -> RespuestaEntrenamientoML',
@@ -130,6 +133,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 2,
         module: 'entrenamiento.py',
         filePath: 'apps/api/app/services/ml/entrenamiento.py',
+        line: 38,
         fnName: 'entrenar_modelos',
         shortDesc: 'Orquesta flujo y ciclo por algoritmo',
         signature: 'entrenar_modelos(solicitud, poblacion, escenario) -> list[tuple[MetricasModeloML, bytes]]',
@@ -148,6 +152,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 3,
         module: 'datos.py',
         filePath: 'apps/api/app/services/ml/datos.py',
+        line: 101,
         fnName: 'preparar_tabla_entrenamiento',
         shortDesc: 'Arma X, y solo con variables pre-decisión',
         signature: 'preparar_tabla_entrenamiento(estudio, poblacion, escenario) -> TablaEntrenamiento',
@@ -166,6 +171,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 4,
         module: 'datos.py',
         filePath: 'apps/api/app/services/ml/datos.py',
+        line: 140,
         fnName: 'evaluar_calidad_muestra',
         shortDesc: 'Valida >= 2 clases y detecta desbalance',
         signature: 'evaluar_calidad_muestra(total_filas: int, conteo_clases: Counter[str]) -> list[str]',
@@ -183,6 +189,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 5,
         module: 'datos.py',
         filePath: 'apps/api/app/services/ml/datos.py',
+        line: 171,
         fnName: 'dividir_entrenamiento_prueba',
         shortDesc: 'Separa train/test antes de preprocesar',
         signature: 'dividir_entrenamiento_prueba(tabla, conteo_clases, proporcion_prueba, semilla) -> tuple[ParticionDatos, list[str]]',
@@ -202,6 +209,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 6,
         module: 'pipelines.py',
         filePath: 'apps/api/app/services/ml/pipelines.py',
+        line: 20,
         fnName: 'construir_preprocesador',
         shortDesc: 'Imputa, escala condicional y One-Hot',
         signature: 'construir_preprocesador(cols_num, cols_cat, requiere_escalado) -> ColumnTransformer',
@@ -222,6 +230,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 7,
         module: 'pipelines.py',
         filePath: 'apps/api/app/services/ml/pipelines.py',
+        line: 48,
         fnName: 'construir_estimador / construir_pipeline',
         shortDesc: 'Une preprocesador + clasificador y fit()',
         signature: 'construir_pipeline(algoritmo, cols_num, cols_cat, solicitud, filas_entrenamiento) -> tuple[Pipeline, list[str]]',
@@ -241,6 +250,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 8,
         module: 'metricas.py',
         filePath: 'apps/api/app/services/ml/metricas.py',
+        line: 88,
         fnName: 'evaluar_predicciones',
         shortDesc: 'Matriz K×K, Accuracy y F1 macro/clase',
         signature: 'evaluar_predicciones(y_real, y_pred, etiquetas) -> ResumenEvaluacion',
@@ -260,6 +270,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 9,
         module: 'metricas.py',
         filePath: 'apps/api/app/services/ml/metricas.py',
+        line: 140,
         fnName: 'ejecutar_validacion_cruzada',
         shortDesc: 'StratifiedKFold (1 pipeline por pliegue)',
         signature: 'ejecutar_validacion_cruzada(construir_pipe_fold, X_train, y_train, etiquetas, semilla) -> tuple[float | None, float | None]',
@@ -280,6 +291,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 10,
         module: 'serializacion.py',
         filePath: 'apps/api/app/services/ml/serializacion.py',
+        line: 14,
         fnName: 'serializar_modelo',
         shortDesc: 'Empaqueta pipeline + columnas en joblib',
         signature: 'serializar_modelo(pipeline, columnas_variables, etiquetas, estudio, algoritmo) -> bytes',
@@ -306,6 +318,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 1,
         module: 'routes.py',
         filePath: 'apps/api/app/api/routes.py',
+        line: 387,
         fnName: 'realizar_prediccion_individual',
         shortDesc: 'Carga el modelo persistido desde BD',
         signature: 'realizar_prediccion_individual(solicitud: SolicitudPrediccionML) -> RespuestaPrediccionML',
@@ -323,6 +336,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 2,
         module: 'routes.py',
         filePath: 'apps/api/app/api/routes.py',
+        line: 305,
         fnName: '_resolver_entrada_prediccion',
         shortDesc: 'Resuelve consumidor_id o perfil manual',
         signature: '_resolver_entrada_prediccion(solicitud, registro_modelo) -> dict[str, Any]',
@@ -341,6 +355,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 3,
         module: 'entrenamiento.py',
         filePath: 'apps/api/app/services/ml/entrenamiento.py',
+        line: 163,
         fnName: 'predecir_individual',
         shortDesc: 'Filtra solo columnas exactas de train',
         signature: 'predecir_individual(modelo_binario: bytes, valores_variables: dict[str, Any]) -> tuple[str, dict[str, float], dict[str, Any]]',
@@ -359,6 +374,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 4,
         module: 'serializacion.py',
         filePath: 'apps/api/app/services/ml/serializacion.py',
+        line: 36,
         fnName: 'deserializar_modelo',
         shortDesc: 'Recupera pipeline ajustado con joblib',
         signature: 'deserializar_modelo(modelo_binario: bytes) -> dict[str, Any]',
@@ -376,6 +392,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         step: 5,
         module: 'entrenamiento.py',
         filePath: 'apps/api/app/services/ml/entrenamiento.py',
+        line: 178,
         fnName: 'pipeline.predict + pipeline.predict_proba',
         shortDesc: 'Devuelve clase predicha y probabilidades',
         signature: 'pipeline.predict(X_unico)[0] / pipeline.predict_proba(X_unico)[0]',
