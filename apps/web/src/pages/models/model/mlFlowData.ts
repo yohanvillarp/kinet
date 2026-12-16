@@ -21,6 +21,7 @@ export interface FlowNodeSpec {
   rules: string[]
   calls: string[]
   inLoop?: boolean
+  antiLeakage?: boolean
 }
 
 export interface FlowSpec {
@@ -182,6 +183,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
           'Si cada consumidor es único, usa train_test_split(..., stratify=y) cuando la clase mínima tiene >= 2 registros.',
         ],
         calls: ['train-preprocessor'],
+        antiLeakage: true,
       },
       {
         id: 'train-preprocessor',
@@ -200,6 +202,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         ],
         calls: ['train-pipeline'],
         inLoop: true,
+        antiLeakage: true,
       },
       {
         id: 'train-pipeline',
@@ -254,6 +257,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         ],
         calls: ['train-serialize'],
         inLoop: true,
+        antiLeakage: true,
       },
       {
         id: 'train-serialize',
