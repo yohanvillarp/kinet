@@ -12,10 +12,14 @@ import {
   Code2,
   Cpu,
   Database,
+  ExternalLink,
   GitBranch,
+  GripVertical,
   HardDrive,
   Layers,
   ListTree,
+  Maximize2,
+  Minimize2,
   Repeat,
   Scale,
   ShieldCheck,
@@ -23,10 +27,12 @@ import {
   X,
 } from 'lucide-react'
 import {
+  GITHUB_REPO_URL,
   ML_ALGORITHMS,
   ML_FLOWS,
   ML_STUDIES,
   MODULE_META,
+  githubFileUrl,
   type BackendModuleName,
   type FlowNodeSpec,
   type MLFlowId,
@@ -34,6 +40,23 @@ import {
 import { FlowDiagramCanvas } from './FlowDiagramCanvas'
 
 type ViewMode = 'diagrama' | 'fases'
+
+const MODULE_SUMMARY_ORDER: BackendModuleName[] = [
+  'routes.py',
+  'entrenamiento.py',
+  'datos.py',
+  'pipelines.py',
+  'metricas.py',
+  'serializacion.py',
+]
+
+function GitHubIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
+    </svg>
+  )
+}
 
 function ModuleIcon({ module, className }: { module: BackendModuleName; className?: string }) {
   switch (module) {
@@ -217,8 +240,8 @@ export function ModelsFlowPage() {
           </div>
         </div>
 
-        {/* Stepper controls */}
-        <div className="flex items-center gap-2">
+        {/* Stepper controls + direct GitHub repository link */}
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-data text-xs text-ink-muted">
             Paso {selectedIndex + 1} / {activeFlow.nodes.length}
           </span>
@@ -244,6 +267,17 @@ export function ModelsFlowPage() {
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
+
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-panel px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink hover:bg-tray"
+          >
+            <GitHubIcon className="h-3.5 w-3.5" />
+            <span>GitHub</span>
+            <ExternalLink className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+          </a>
         </div>
       </div>
 
@@ -391,6 +425,45 @@ export function ModelsFlowPage() {
         </div>
       )}
 
+      {/* At-a-glance backend files directory with direct GitHub links */}
+      <section aria-label="Mapa de archivos del módulo ML" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {MODULE_SUMMARY_ORDER.map((mod) => {
+          const meta = MODULE_META[mod]
+          const firstNodeInFlow = activeFlow.nodes.find((n) => n.module === mod)
+          return (
+            <div
+              key={mod}
+              className={`flex items-start justify-between gap-2 rounded-md border border-l-4 border-rule bg-panel px-3 py-2.5 text-xs ${meta.accentClass}`}
+            >
+              <button
+                type="button"
+                disabled={!firstNodeInFlow}
+                onClick={() => {
+                  if (firstNodeInFlow) selectNodeManually(firstNodeInFlow.id, true)
+                }}
+                className="min-w-0 flex-1 text-left disabled:cursor-default disabled:opacity-55"
+              >
+                <div className="flex items-center gap-1.5">
+                  <ModuleIcon module={mod} className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                  <code className="font-data font-semibold text-ink">{mod}</code>
+                </div>
+                <p className="mt-1 text-ink-muted">{meta.role}</p>
+              </button>
+              <a
+                href={githubFileUrl(meta.path)}
+                target="_blank"
+                rel="noreferrer"
+                title={`Abrir ${mod} en GitHub`}
+                aria-label={`Abrir ${mod} en GitHub`}
+                className="rounded p-1 text-ink-muted transition-colors hover:bg-tray hover:text-ink"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          )
+        })}
+      </section>
+
       {/* Contextual reference matrices: shown only in training flow */}
       {flowId === 'entrenamiento' ? (
         <motion.div
@@ -481,6 +554,32 @@ export function ModelsFlowPage() {
   )
 }
 
+const DRAWER_WIDTH_STORAGE_KEY = 'kinet-ml-flow-drawer-width'
+const DRAWER_MIN_WIDTH = 380
+const DRAWER_DEFAULT_WIDTH = 440
+
+function readSavedDrawerWidth(): number {
+  if (typeof window === 'undefined') return DRAWER_DEFAULT_WIDTH
+  const maxWidth = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+  try {
+    const raw = window.localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY)
+    if (!raw) return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed)) return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
+    return Math.min(maxWidth, Math.max(DRAWER_MIN_WIDTH, Math.round(parsed)))
+  } catch {
+    return Math.min(DRAWER_DEFAULT_WIDTH, maxWidth)
+  }
+}
+
+function saveDrawerWidth(width: number): void {
+  try {
+    window.localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(Math.round(width)))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 function NodeFloatingDrawer({
   node,
   stepIndex,
@@ -499,12 +598,69 @@ function NodeFloatingDrawer({
   reducedMotion: boolean
 }) {
   const [tab, setTab] = useState<'flujo' | 'reglas'>('flujo')
+  const [drawerWidth, setDrawerWidth] = useState<number>(() => readSavedDrawerWidth())
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  )
+  const [isResizing, setIsResizing] = useState(false)
   const meta = MODULE_META[node.module]
   const ease = 'easeOut' as const
 
+  // Keep width clamped to [380px, 75vw] when viewport resizes
+  useEffect(() => {
+    const onResize = () => {
+      const desktop = window.innerWidth >= 1024
+      setIsDesktop(desktop)
+      if (desktop) {
+        const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+        setDrawerWidth((prev) => Math.min(maxW, Math.max(DRAWER_MIN_WIDTH, prev)))
+      }
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDesktop) return
+    e.preventDefault()
+    setIsResizing(true)
+    const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+    let latestWidth = drawerWidth
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const next = Math.min(maxW, Math.max(DRAWER_MIN_WIDTH, Math.round(window.innerWidth - moveEvent.clientX)))
+      latestWidth = next
+      setDrawerWidth(next)
+    }
+
+    const onPointerUp = () => {
+      setIsResizing(false)
+      saveDrawerWidth(latestWidth)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
+    }
+
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+  }
+
+  const toggleExpandWidth = () => {
+    if (typeof window === 'undefined') return
+    const maxW = Math.max(DRAWER_MIN_WIDTH, Math.floor(window.innerWidth * 0.75))
+    const next = drawerWidth >= maxW - 40 ? Math.min(DRAWER_DEFAULT_WIDTH, maxW) : maxW
+    setDrawerWidth(next)
+    saveDrawerWidth(next)
+  }
+
+  // Adaptive internal layout thresholds based on current drawer width
+  const isWide = isDesktop && drawerWidth >= 640
+  const isUltraWide = isDesktop && drawerWidth >= 880
+  const isExpandedMax =
+    typeof window !== 'undefined' && isDesktop && drawerWidth >= Math.floor(window.innerWidth * 0.75) - 40
+
   return (
     <>
-      {/* Subtle backdrop on smaller screens */}
+      {/* Subtle backdrop */}
       <motion.div
         initial={reducedMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -512,20 +668,44 @@ function NodeFloatingDrawer({
         transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
         onClick={onClose}
         aria-hidden="true"
-        className="fixed inset-0 z-40 bg-stage/20 backdrop-blur-[1px] lg:bg-transparent lg:backdrop-blur-none"
+        className="fixed inset-0 z-40 bg-stage/25 backdrop-blur-[1px] lg:bg-stage/10 lg:backdrop-blur-none"
       />
 
       <motion.aside
         role="dialog"
         aria-label={`Detalle de ${node.fnName}`}
-        initial={reducedMotion ? false : { x: 420, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={reducedMotion ? undefined : { x: 420, opacity: 0 }}
-        transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 34 }}
-        className="fixed top-16 right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-[430px] flex-col overflow-hidden rounded-xl border border-ink/20 bg-panel shadow-2xl"
+        initial={reducedMotion ? false : { x: '100%' }}
+        animate={{ x: 0 }}
+        exit={reducedMotion ? undefined : { x: '100%' }}
+        transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 36 }}
+        style={isDesktop ? { width: `${drawerWidth}px`, maxWidth: '75vw' } : undefined}
+        className={`fixed top-14 right-0 bottom-0 z-50 flex w-full flex-col border-l border-ink/25 bg-panel shadow-2xl ${
+          isResizing ? 'select-none' : ''
+        }`}
       >
+        {/* Left resize handle (desktop only, up to 75% viewport width) */}
+        {isDesktop ? (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Arrastrar para cambiar el ancho del panel hasta 75% de la pantalla"
+            onPointerDown={startResize}
+            className={`group absolute inset-y-0 left-0 z-20 flex w-2.5 -translate-x-1/2 cursor-col-resize items-center justify-center transition-colors ${
+              isResizing ? 'bg-signal/25' : 'hover:bg-signal/15'
+            }`}
+          >
+            <span
+              className={`flex h-10 w-3.5 items-center justify-center rounded border border-rule bg-panel text-ink-muted shadow-xs transition-colors group-hover:border-signal group-hover:text-signal ${
+                isResizing ? 'border-signal text-signal' : ''
+              }`}
+            >
+              <GripVertical className="h-3 w-3" aria-hidden="true" />
+            </span>
+          </div>
+        ) : null}
+
         {/* High-contrast dark studio header */}
-        <div className="bg-stage px-4 py-3.5 text-panel">
+        <div className="bg-stage px-5 py-3.5 text-panel">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -538,94 +718,185 @@ function NodeFloatingDrawer({
                     Anti-fuga
                   </span>
                 ) : null}
+                {isDesktop ? (
+                  <span className="font-data text-[11px] text-panel/55">
+                    {drawerWidth}px
+                  </span>
+                ) : null}
               </div>
-              <h2 className="mt-2 truncate font-display text-base font-semibold text-panel">{node.fnName}</h2>
-              <div className="mt-0.5 flex items-center gap-1.5 font-data text-[11px] text-panel/70">
-                <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} aria-hidden="true" />
+              <h2 className="mt-2 truncate font-display text-lg font-semibold text-panel">{node.fnName}</h2>
+              <a
+                href={githubFileUrl(node.filePath)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 inline-flex max-w-full items-center gap-1.5 font-data text-xs text-panel/75 transition-colors hover:text-panel"
+              >
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`} aria-hidden="true" />
                 <span className="truncate">{node.filePath}</span>
-              </div>
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </a>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar panel de detalle"
-              className="rounded-md p-1.5 text-panel/70 transition-colors hover:bg-panel/10 hover:text-panel"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              {isDesktop ? (
+                <button
+                  type="button"
+                  onClick={toggleExpandWidth}
+                  title={isExpandedMax ? 'Restaurar ancho compacto' : 'Expandir al 75% de la pantalla'}
+                  aria-label={isExpandedMax ? 'Restaurar ancho compacto' : 'Expandir al 75% de la pantalla'}
+                  className="rounded-md p-1.5 text-panel/70 transition-colors hover:bg-panel/10 hover:text-panel"
+                >
+                  {isExpandedMax ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar panel de detalle"
+                className="rounded-md p-1.5 text-panel/70 transition-colors hover:bg-panel/10 hover:text-panel"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Segmented tabs inside drawer */}
-          <div className="mt-3 grid grid-cols-2 gap-1 rounded-md bg-panel/10 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setTab('flujo')}
-              className={`rounded py-1 font-medium transition-colors ${
-                tab === 'flujo' ? 'bg-panel text-ink' : 'text-panel/75 hover:text-panel'
-              }`}
-            >
-              Entrada y salida
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('reglas')}
-              className={`rounded py-1 font-medium transition-colors ${
-                tab === 'reglas' ? 'bg-panel text-ink' : 'text-panel/75 hover:text-panel'
-              }`}
-            >
-              Reglas y firma ({node.rules.length})
-            </button>
-          </div>
+          {/* Segmented tabs shown only in compact width; wide mode shows both sections together */}
+          {!isWide ? (
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-md bg-panel/10 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setTab('flujo')}
+                className={`rounded py-1 font-medium transition-colors ${
+                  tab === 'flujo' ? 'bg-panel text-ink' : 'text-panel/75 hover:text-panel'
+                }`}
+              >
+                Entrada y salida
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('reglas')}
+                className={`rounded py-1 font-medium transition-colors ${
+                  tab === 'reglas' ? 'bg-panel text-ink' : 'text-panel/75 hover:text-panel'
+                }`}
+              >
+                Reglas y firma ({node.rules.length})
+              </button>
+            </div>
+          ) : null}
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto p-4">
+        {/* Adaptive scrollable body */}
+        <div className="flex-1 overflow-y-auto p-5">
           <AnimatePresence mode="wait">
             <motion.div
-              key={`${node.id}-${tab}`}
+              key={`${node.id}-${isWide ? 'wide' : tab}`}
               initial={reducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
               transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease }}
-              className="flex flex-col gap-3"
+              className="flex flex-col gap-4"
             >
-              {tab === 'flujo' ? (
-                <>
-                  <p className="text-sm leading-relaxed text-ink">{node.summary}</p>
+              <p className="text-sm leading-relaxed text-ink">{node.summary}</p>
 
-                  {/* Visual vertical pipeline: Entrada -> Proceso -> Salida */}
-                  <div className="flex flex-col gap-2">
-                    <div className="rounded-lg border border-rule bg-surface p-3">
-                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
+              {/* Wide mode (>= 640px): shows transformation flow + rules/signature simultaneously */}
+              {isWide ? (
+                <div className="flex flex-col gap-5">
+                  {/* Horizontal pipeline when ultra-wide (>= 880px), vertical stack otherwise */}
+                  <div
+                    className={
+                      isUltraWide
+                        ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,0.85fr)_auto_minmax(0,1fr)] items-stretch gap-2.5'
+                        : 'grid grid-cols-1 gap-2.5'
+                    }
+                  >
+                    <div className="rounded-md border border-rule bg-surface p-3.5">
+                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
                         <ArrowRightToLine className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
                         <span>Entrada</span>
                       </div>
                       <p className="font-data text-xs leading-relaxed text-ink">{node.input}</p>
                     </div>
 
-                    <div className="flex justify-center text-ink-muted/60" aria-hidden="true">
-                      <ArrowDown className="h-3.5 w-3.5" />
+                    <div className="flex items-center justify-center text-ink-muted/60" aria-hidden="true">
+                      {isUltraWide ? <ArrowRight className="h-4 w-4" /> : <ArrowDown className="h-3.5 w-3.5" />}
                     </div>
 
-                    <div className={`rounded-lg border border-l-4 border-rule bg-panel p-3 ${meta.accentClass}`}>
-                      <div className="mb-1 text-[11px] font-semibold text-ink-muted">Responsabilidad</div>
+                    <div className={`rounded-md border border-l-4 border-rule bg-panel p-3.5 ${meta.accentClass}`}>
+                      <div className="mb-1.5 text-xs font-semibold text-ink-muted">Responsabilidad</div>
                       <p className="text-xs leading-relaxed text-ink">{meta.role}</p>
                     </div>
 
-                    <div className="flex justify-center text-signal/80" aria-hidden="true">
-                      <ArrowDown className="h-3.5 w-3.5" />
+                    <div className="flex items-center justify-center text-signal/80" aria-hidden="true">
+                      {isUltraWide ? <ArrowRight className="h-4 w-4" /> : <ArrowDown className="h-3.5 w-3.5" />}
                     </div>
 
-                    <div className="rounded-lg border border-data-teal/35 bg-data-teal/5 p-3">
-                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-data-teal">
+                    <div className="rounded-md border border-data-teal/35 bg-data-teal/5 p-3.5">
+                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-data-teal">
                         <ArrowRightFromLine className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Salida</span>
                       </div>
                       <p className="font-data text-xs leading-relaxed text-ink">{node.output}</p>
                     </div>
                   </div>
-                </>
+
+                  {/* Signature + Rules side by side in wide mode */}
+                  <div className="grid grid-cols-1 gap-4 border-t border-rule pt-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                    <div>
+                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                        <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Firma exacta</span>
+                      </div>
+                      <code className="block overflow-x-auto rounded-md border border-rule bg-stage px-3 py-2.5 font-data text-xs leading-relaxed text-panel">
+                        {node.signature}
+                      </code>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 text-xs font-semibold text-ink-muted">Reglas clave</div>
+                      <ul className="space-y-2 text-xs leading-relaxed text-ink">
+                        {node.rules.map((rule, idx) => (
+                          <li key={rule} className="flex items-start gap-2.5 rounded-md border border-rule bg-surface p-2.5">
+                            <span className="font-data mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-stage text-[10px] font-semibold text-panel">
+                              {idx + 1}
+                            </span>
+                            <span>{rule}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              ) : tab === 'flujo' ? (
+                <div className="flex flex-col gap-2">
+                  <div className="rounded-md border border-rule bg-surface p-3">
+                    <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
+                      <ArrowRightToLine className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
+                      <span>Entrada</span>
+                    </div>
+                    <p className="font-data text-xs leading-relaxed text-ink">{node.input}</p>
+                  </div>
+
+                  <div className="flex justify-center text-ink-muted/60" aria-hidden="true">
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </div>
+
+                  <div className={`rounded-md border border-l-4 border-rule bg-panel p-3 ${meta.accentClass}`}>
+                    <div className="mb-1 text-[11px] font-semibold text-ink-muted">Responsabilidad</div>
+                    <p className="text-xs leading-relaxed text-ink">{meta.role}</p>
+                  </div>
+
+                  <div className="flex justify-center text-signal/80" aria-hidden="true">
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </div>
+
+                  <div className="rounded-md border border-data-teal/35 bg-data-teal/5 p-3">
+                    <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-data-teal">
+                      <ArrowRightFromLine className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Salida</span>
+                    </div>
+                    <p className="font-data text-xs leading-relaxed text-ink">{node.output}</p>
+                  </div>
+                </div>
               ) : (
                 <>
                   <div>
@@ -633,7 +904,7 @@ function NodeFloatingDrawer({
                       <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Firma exacta</span>
                     </div>
-                    <code className="block overflow-x-auto rounded-lg border border-rule bg-stage px-3 py-2.5 font-data text-xs leading-relaxed text-panel">
+                    <code className="block overflow-x-auto rounded-md border border-rule bg-stage px-3 py-2.5 font-data text-xs leading-relaxed text-panel">
                       {node.signature}
                     </code>
                   </div>
@@ -658,7 +929,7 @@ function NodeFloatingDrawer({
         </div>
 
         {/* Footer step navigation */}
-        <div className="flex items-center justify-between gap-2 border-t border-rule bg-surface px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-t border-rule bg-surface px-5 py-2.5">
           <button
             type="button"
             onClick={onPrev}
@@ -668,7 +939,9 @@ function NodeFloatingDrawer({
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Anterior</span>
           </button>
-          <span className="font-data text-[11px] text-ink-muted">Esc para cerrar</span>
+          <span className="font-data text-[11px] text-ink-muted">
+            {isDesktop ? 'Arrastra el borde izquierdo · Esc para cerrar' : 'Esc para cerrar'}
+          </span>
           <button
             type="button"
             onClick={onNext}
@@ -723,10 +996,16 @@ function NodeInspectorCard({
                 {String(node.step).padStart(2, '0')}
               </span>
               <h1 className="font-display text-base font-semibold text-ink">{node.fnName}</h1>
-              <span className="inline-flex items-center gap-1.5 font-data text-xs text-ink-muted">
+              <a
+                href={githubFileUrl(node.filePath)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 font-data text-xs text-ink-muted transition-colors hover:text-ink hover:underline"
+              >
                 <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} aria-hidden="true" />
                 <span>{node.filePath}</span>
-              </span>
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </a>
               {node.antiLeakage ? (
                 <span className="inline-flex items-center gap-1 rounded border border-data-teal/40 bg-data-teal/10 px-2 py-0.5 font-data text-xs font-medium text-data-teal">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -910,7 +1189,12 @@ function FlowNodeRow({ node, selected, onSelect, reducedMotion }: FlowNodeRowPro
           module={node.module}
           className={`h-4 w-4 shrink-0 ${selected ? 'text-panel' : 'text-ink-muted'}`}
         />
-        <span className="truncate font-data text-sm font-medium">{node.fnName}</span>
+        <div className="min-w-0">
+          <div className="truncate font-data text-sm font-medium">{node.fnName}</div>
+          <div className={`truncate text-xs ${selected ? 'text-panel/75' : 'text-ink-muted'}`}>
+            {node.shortDesc}
+          </div>
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">

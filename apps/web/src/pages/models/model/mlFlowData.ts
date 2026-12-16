@@ -8,12 +8,19 @@ export type BackendModuleName =
   | 'metricas.py'
   | 'serializacion.py'
 
+export const GITHUB_REPO_URL = 'https://github.com/yohanvillarp/kinet'
+
+export function githubFileUrl(filePath: string): string {
+  return `${GITHUB_REPO_URL}/blob/main/${filePath}`
+}
+
 export interface FlowNodeSpec {
   id: string
   step: number
   module: BackendModuleName
   filePath: string
   fnName: string
+  shortDesc: string
   signature: string
   input: string
   output: string
@@ -106,6 +113,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'routes.py',
         filePath: 'apps/api/app/api/routes.py',
         fnName: 'entrenar_modelos_ml',
+        shortDesc: 'Recibe petición y guarda modelos',
         signature: 'entrenar_modelos_ml(solicitud: SolicitudEntrenamientoML) -> RespuestaEntrenamientoML',
         input: 'SolicitudEntrenamientoML (estudio, poblacion_id, escenario_id, algoritmos, hiperparámetros)',
         output: 'RespuestaEntrenamientoML con lista de MetricasModeloML persistidas',
@@ -123,6 +131,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'entrenamiento.py',
         filePath: 'apps/api/app/services/ml/entrenamiento.py',
         fnName: 'entrenar_modelos',
+        shortDesc: 'Orquesta flujo y ciclo por algoritmo',
         signature: 'entrenar_modelos(solicitud, poblacion, escenario) -> list[tuple[MetricasModeloML, bytes]]',
         input: 'solicitud, DetallePoblacion, DetalleEscenario | None',
         output: 'Lista de tuplas (MetricasModeloML, modelo_binario) por cada algoritmo',
@@ -140,6 +149,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'datos.py',
         filePath: 'apps/api/app/services/ml/datos.py',
         fnName: 'preparar_tabla_entrenamiento',
+        shortDesc: 'Arma X, y solo con variables pre-decisión',
         signature: 'preparar_tabla_entrenamiento(estudio, poblacion, escenario) -> TablaEntrenamiento',
         input: 'EstudioML, DetallePoblacion, DetalleEscenario | None',
         output: 'TablaEntrenamiento(X, y, grupos, cols_num, cols_cat, excluidas)',
@@ -157,6 +167,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'datos.py',
         filePath: 'apps/api/app/services/ml/datos.py',
         fnName: 'evaluar_calidad_muestra',
+        shortDesc: 'Valida >= 2 clases y detecta desbalance',
         signature: 'evaluar_calidad_muestra(total_filas: int, conteo_clases: Counter[str]) -> list[str]',
         input: 'total_filas y distribución de clases en y',
         output: 'Lista de advertencias diagnósticas sobre tamaño muestral y desbalance',
@@ -173,6 +184,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'datos.py',
         filePath: 'apps/api/app/services/ml/datos.py',
         fnName: 'dividir_entrenamiento_prueba',
+        shortDesc: 'Separa train/test antes de preprocesar',
         signature: 'dividir_entrenamiento_prueba(tabla, conteo_clases, proporcion_prueba, semilla) -> tuple[ParticionDatos, list[str]]',
         input: 'TablaEntrenamiento, conteo_clases, proporcion_prueba (0.15 a 0.40), semilla',
         output: 'ParticionDatos(X_train, X_test, y_train, y_test, ids_entrenamiento, ids_prueba, hay_grupos_duplicados)',
@@ -191,6 +203,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'pipelines.py',
         filePath: 'apps/api/app/services/ml/pipelines.py',
         fnName: 'construir_preprocesador',
+        shortDesc: 'Imputa, escala condicional y One-Hot',
         signature: 'construir_preprocesador(cols_num, cols_cat, requiere_escalado) -> ColumnTransformer',
         input: 'cols_num, cols_cat, requiere_escalado (algoritmo in ALGORITMOS_CON_ESCALADO)',
         output: 'ColumnTransformer sin ajustar con ramas num y cat',
@@ -210,6 +223,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'pipelines.py',
         filePath: 'apps/api/app/services/ml/pipelines.py',
         fnName: 'construir_estimador / construir_pipeline',
+        shortDesc: 'Une preprocesador + clasificador y fit()',
         signature: 'construir_pipeline(algoritmo, cols_num, cols_cat, solicitud, filas_entrenamiento) -> tuple[Pipeline, list[str]]',
         input: 'AlgoritmoML, columnas, SolicitudEntrenamientoML, filas_entrenamiento',
         output: 'Pipeline([("preprocesador", ...), ("clasificador", ...)]) y advertencias de ajuste',
@@ -228,6 +242,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'metricas.py',
         filePath: 'apps/api/app/services/ml/metricas.py',
         fnName: 'evaluar_predicciones',
+        shortDesc: 'Matriz K×K, Accuracy y F1 macro/clase',
         signature: 'evaluar_predicciones(y_real, y_pred, etiquetas) -> ResumenEvaluacion',
         input: 'Etiquetas reales de prueba, predicciones de pipeline.predict(X_test) y orden de clases',
         output: 'ResumenEvaluacion(accuracy, precision/recall/f1 ponderados, f1_macro, matriz_confusion, metricas_por_clase)',
@@ -246,6 +261,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'metricas.py',
         filePath: 'apps/api/app/services/ml/metricas.py',
         fnName: 'ejecutar_validacion_cruzada',
+        shortDesc: 'StratifiedKFold (1 pipeline por pliegue)',
         signature: 'ejecutar_validacion_cruzada(construir_pipe_fold, X_train, y_train, etiquetas, semilla) -> tuple[float | None, float | None]',
         input: 'Fábrica construir_pipe_fold(n_ent), X_train, y_train, etiquetas, semilla',
         output: 'Tupla (cv_f1_macro_media, cv_f1_macro_desviacion) o (None, None)',
@@ -265,6 +281,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'serializacion.py',
         filePath: 'apps/api/app/services/ml/serializacion.py',
         fnName: 'serializar_modelo',
+        shortDesc: 'Empaqueta pipeline + columnas en joblib',
         signature: 'serializar_modelo(pipeline, columnas_variables, etiquetas, estudio, algoritmo) -> bytes',
         input: 'Pipeline ajustado + lista exacta columnas_variables + metadatos del estudio',
         output: 'Bytes serializados con joblib para almacenamiento en base de datos',
@@ -290,6 +307,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'routes.py',
         filePath: 'apps/api/app/api/routes.py',
         fnName: 'realizar_prediccion_individual',
+        shortDesc: 'Carga el modelo persistido desde BD',
         signature: 'realizar_prediccion_individual(solicitud: SolicitudPrediccionML) -> RespuestaPrediccionML',
         input: 'SolicitudPrediccionML(modelo_id, consumidor_id | None, perfil | None)',
         output: 'RespuestaPrediccionML(clase_predicha, probabilidades, variables_utilizadas, referencia_entrenamiento)',
@@ -306,6 +324,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'routes.py',
         filePath: 'apps/api/app/api/routes.py',
         fnName: '_resolver_entrada_prediccion',
+        shortDesc: 'Resuelve consumidor_id o perfil manual',
         signature: '_resolver_entrada_prediccion(solicitud, registro_modelo) -> dict[str, Any]',
         input: 'SolicitudPrediccionML y metadatos del modelo (poblacion_id, escenario_id)',
         output: 'Diccionario de atributos del consumidor o perfil manual',
@@ -323,6 +342,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'entrenamiento.py',
         filePath: 'apps/api/app/services/ml/entrenamiento.py',
         fnName: 'predecir_individual',
+        shortDesc: 'Filtra solo columnas exactas de train',
         signature: 'predecir_individual(modelo_binario: bytes, valores_variables: dict[str, Any]) -> tuple[str, dict[str, float], dict[str, Any]]',
         input: 'Binario joblib del modelo y diccionario de atributos de entrada',
         output: 'Tupla (clase_predicha, probabilidades, fila_utilizada)',
@@ -340,6 +360,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'serializacion.py',
         filePath: 'apps/api/app/services/ml/serializacion.py',
         fnName: 'deserializar_modelo',
+        shortDesc: 'Recupera pipeline ajustado con joblib',
         signature: 'deserializar_modelo(modelo_binario: bytes) -> dict[str, Any]',
         input: 'Bytes recuperados de la tabla de ejecuciones ML',
         output: 'Dict con pipeline, columnas_variables, etiquetas, estudio y algoritmo',
@@ -356,6 +377,7 @@ export const ML_FLOWS: Record<MLFlowId, FlowSpec> = {
         module: 'entrenamiento.py',
         filePath: 'apps/api/app/services/ml/entrenamiento.py',
         fnName: 'pipeline.predict + pipeline.predict_proba',
+        shortDesc: 'Devuelve clase predicha y probabilidades',
         signature: 'pipeline.predict(X_unico)[0] / pipeline.predict_proba(X_unico)[0]',
         input: 'X_unico (DataFrame de 1 fila con columnas_variables exactas)',
         output: 'Clase predicha (str) y mapa {clase: probabilidad_redondeada_4_dec}',

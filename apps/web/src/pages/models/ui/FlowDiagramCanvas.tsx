@@ -18,22 +18,22 @@ interface NodeCoord {
 }
 
 const NODE_W = 204
-const NODE_H = 74
+const NODE_H = 92
 
-// Spatial coordinates inside a 1180 x 430 (training) or 1180 x 230 (prediction) viewBox
+// Spatial coordinates inside a 1180 x 452 (training) or 1180 x 232 (prediction) viewBox
 const TRAIN_COORDS: NodeCoord[] = [
   // Row 1: Fase 1 (Preparación y partición, left -> right)
-  { x: 24, y: 54 },
-  { x: 256, y: 54 },
-  { x: 488, y: 54 },
-  { x: 720, y: 54 },
-  { x: 952, y: 54 },
+  { x: 24, y: 50 },
+  { x: 256, y: 50 },
+  { x: 488, y: 50 },
+  { x: 720, y: 50 },
+  { x: 952, y: 50 },
   // Row 2: Fase 2 (Ciclo por algoritmo, left -> right)
-  { x: 24, y: 246 },
-  { x: 256, y: 246 },
-  { x: 488, y: 246 },
-  { x: 720, y: 246 },
-  { x: 952, y: 246 },
+  { x: 24, y: 264 },
+  { x: 256, y: 264 },
+  { x: 488, y: 264 },
+  { x: 720, y: 264 },
+  { x: 952, y: 264 },
 ]
 
 const PRED_COORDS: NodeCoord[] = [
@@ -82,7 +82,7 @@ export function FlowDiagramCanvas({
   const isTraining = flowId === 'entrenamiento'
   const coords = isTraining ? TRAIN_COORDS : PRED_COORDS
   const vbWidth = 1180
-  const vbHeight = isTraining ? 406 : 216
+  const vbHeight = isTraining ? 448 : 232
 
   const edges = nodes.slice(0, -1).map((node, idx) => {
     const from = coords[idx]
@@ -98,7 +98,7 @@ export function FlowDiagramCanvas({
 
   // Loop-back dashed arc from step 10 back to step 6 in training
   const loopBackPath = isTraining
-    ? `M ${coords[9].x + NODE_W / 2} ${coords[9].y + NODE_H} L ${coords[9].x + NODE_W / 2} 364 Q ${coords[9].x + NODE_W / 2} 376 ${coords[9].x + NODE_W / 2 - 12} 376 L ${coords[5].x + NODE_W / 2 + 12} 376 Q ${coords[5].x + NODE_W / 2} 376 ${coords[5].x + NODE_W / 2} 364 L ${coords[5].x + NODE_W / 2} ${coords[5].y + NODE_H + 6}`
+    ? `M ${coords[9].x + NODE_W / 2} ${coords[9].y + NODE_H} L ${coords[9].x + NODE_W / 2} 404 Q ${coords[9].x + NODE_W / 2} 416 ${coords[9].x + NODE_W / 2 - 12} 416 L ${coords[5].x + NODE_W / 2 + 12} 416 Q ${coords[5].x + NODE_W / 2} 416 ${coords[5].x + NODE_W / 2} 404 L ${coords[5].x + NODE_W / 2} ${coords[5].y + NODE_H + 6}`
     : ''
 
   return (
@@ -189,26 +189,26 @@ export function FlowDiagramCanvas({
           {/* Phase containers */}
           {isTraining ? (
             <>
-              <text x="24" y="34" fontSize="12" fontWeight="600" fill="#475569" fontFamily="Space Grotesk, sans-serif">
+              <text x="24" y="32" fontSize="12" fontWeight="600" fill="#475569" fontFamily="Space Grotesk, sans-serif">
                 Fase 1 · Preparación y partición (una sola vez)
               </text>
               <rect
                 x="10"
-                y="204"
+                y="222"
                 width="1160"
-                height="190"
+                height="214"
                 rx="10"
                 fill="rgba(255, 255, 255, 0.55)"
                 stroke="#94a3b8"
                 strokeWidth="1.25"
                 strokeDasharray="6 5"
               />
-              <text x="26" y="227" fontSize="12" fontWeight="600" fill="#16191d" fontFamily="Space Grotesk, sans-serif">
+              <text x="26" y="245" fontSize="12" fontWeight="600" fill="#16191d" fontFamily="Space Grotesk, sans-serif">
                 Fase 2 · Ciclo por algoritmo (for alg in solicitud.algoritmos)
               </text>
               <text
                 x="1154"
-                y="227"
+                y="245"
                 textAnchor="end"
                 fontSize="11"
                 fill="#64748b"
@@ -235,10 +235,10 @@ export function FlowDiagramCanvas({
                 opacity={selectedIndex >= 5 ? 0.85 : 0.6}
                 markerEnd={selectedIndex >= 5 ? 'url(#arrow-active)' : 'url(#arrow-idle)'}
               />
-              <rect x="498" y="364" width="184" height="22" rx="4" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
+              <rect x="498" y="404" width="184" height="22" rx="4" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
               <text
                 x="590"
-                y="379"
+                y="419"
                 textAnchor="middle"
                 fontSize="11"
                 fill="#475569"
@@ -282,7 +282,9 @@ export function FlowDiagramCanvas({
             const accent = MODULE_STROKE[node.module]
             const meta = MODULE_META[node.module]
             const shortLabel =
-              node.fnName.length > 24 ? `${node.fnName.slice(0, 22)}...` : node.fnName
+              node.fnName.length > 23 ? `${node.fnName.slice(0, 21)}...` : node.fnName
+            const shortDesc =
+              node.shortDesc.length > 31 ? `${node.shortDesc.slice(0, 29)}...` : node.shortDesc
 
             return (
               <g
@@ -393,13 +395,24 @@ export function FlowDiagramCanvas({
                 {/* Function name */}
                 <text
                   x="14"
-                  y="54"
-                  fontSize="12"
+                  y="52"
+                  fontSize="11.5"
                   fontWeight="600"
                   fill={isSelected ? '#ffffff' : '#0f172a'}
                   fontFamily="IBM Plex Mono, monospace"
                 >
                   {shortLabel}
+                </text>
+
+                {/* Plain-Spanish 1-line description visible at first glance */}
+                <text
+                  x="14"
+                  y="73"
+                  fontSize="10.5"
+                  fill={isSelected ? '#cbd5e1' : '#475569'}
+                  fontFamily="IBM Plex Sans, sans-serif"
+                >
+                  {shortDesc}
                 </text>
 
                 <title>{`${node.fnName} (${meta.path})`}</title>
